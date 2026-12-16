@@ -68,13 +68,13 @@ result_t spw_launch_term(const char *command) {
   char fullcmd[1024];
   result_t res;
 
-  snprintf(fullcmd, sizeof(fullcmd), "x-terminal-emulator -e %s", command);
+  snprintf(fullcmd, sizeof(fullcmd), "x-terminal-emulator -H -e %s", command);
   res = spw_launch(fullcmd);
 
   if (res == OK)
     return res;
 
   // if x-terminal-emulator fails, try with xdg
-  snprintf(fullcmd, sizeof(fullcmd), "xdg-terminal-exec %s", command);
+  snprintf(fullcmd, sizeof(fullcmd), "xdg-terminal-exec --hold  g %s", command);
   return spw_launch(fullcmd);
 }
