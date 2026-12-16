@@ -17,7 +17,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static ui_font_t *text = NULL;
+static struct {
+  ui_font_t *text;
+  ui_font_t *status;
+} fonts = {0};
 
 static literals_t *results = NULL;
 static Buffer(char, 1024) term = {0};
@@ -145,25 +148,40 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   if (ctx_get(w, h, ctx) != OK)
     return;
 
-  ui_start_frame(*ctx, 0x0000044);
+  ui_start_frame(*ctx, 0x0000066);
 
   double inputw = config->font.size * 40;
   double inputh = config->font.size * 4;
   double inputx = (double)w / 2 - inputw / 2;
   double inputy = (double)h / 3;
 
+  const char *status =
+      "ENTER Run · SHIFT+ENTER Terminal · ESC Cancel";
+  ui_txt_t statusopts = {
+      .font = fonts.status,
+      .size = config->font.size,
+      .align = UI_TXT_ALIGN_CENTER,
+      .color = 0xc4c8c6ff,
+      .weight = UI_TXT_WEIGHT_BOLD,
+  };
+
+  ui_txt_bounds_t bounds;
+  ui_txt_init(statusopts, status, &bounds);
+  ui_txt_commit(statusopts, inputx + inputw / 2,
+                inputy - bounds.height - (double)config->font.size,
+                &bounds, status);
+
   ui_rect(inputx, inputy, inputw, inputh, 0x000000ff);
 
-  ui_txt_t opts = {
-      .font = text,
+  ui_txt_t textopts = {
+      .font = fonts.text,
       .size = config->font.size * 1.5,
       .align = UI_TXT_ALIGN_LEFT,
       .color = 0xffffffff,
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
-  ui_txt_bounds_t bounds;
-  ui_txt_init(opts, term.buf, &bounds);
+  ui_txt_init(textopts, term.buf, &bounds);
 
   double resultw = inputw;
   double resulth = inputh;
@@ -179,22 +197,22 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
 
       color_t background = i + offset == selected_idx ? 0x82a2beff : 0x000000ff;
       ui_rect(inputx, resulty, resultw, resulth, background);
-      opts.color = 0xffffff99;
-      ui_txt(opts, restxtx, restxty, results->buf[i + offset].buf);
+      textopts.color = 0xffffff99;
+      ui_txt(textopts, restxtx, restxty, results->buf[i + offset].buf);
     }
   }
 
-  opts.color = 0xffffffff;
-  ui_txt_init(opts, term.buf, &bounds);
+  textopts.color = 0xffffffff;
+  ui_txt_init(textopts, term.buf, &bounds);
   double txtx = inputx + config->font.size;
   double txty = inputy + inputh / 2 + (bounds.ascent - bounds.descent) / 2;
   if (term.len) {
-    ui_txt_commit(opts, txtx, txty, &bounds, term.buf);
+    ui_txt_commit(textopts, txtx, txty, &bounds, term.buf);
   }
 
   char backup = term.buf[cursor];
   term.buf[cursor] = 0;
-  ui_txt_init(opts, term.buf, &bounds);
+  ui_txt_init(textopts, term.buf, &bounds);
   double cursorx = txtx + bounds.x_advance;
   double cursorh = bounds.ascent + bounds.descent;
   double cursorw = 2;
@@ -244,7 +262,8 @@ int main(int argc, char *const *argv) {
     return 1;
   assert(shl && "shl must be non-null");
 
-  ui_font_family(config->font.family, &text);
+  ui_font_family(config->font.text, &fonts.text);
+  ui_font_family(config->font.status, &fonts.status);
 
   // TODO: this list leaks memory. Should be cleaned up before closing.
   run_init(&input_list);

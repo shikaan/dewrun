@@ -1,12 +1,12 @@
 #pragma once
 
-#include "color.h"
 #include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
   struct {
-    const char *family;
+    const char *text;
+    const char *status;
     uint32_t size;
   } font;
 } config_t;

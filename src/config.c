@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <wordexp.h>
 
@@ -34,7 +36,8 @@ static inline bool streql(const char *a, const char *b) {
 }
 
 static void init(void) {
-  config.font.family = "sans-serif";
+  config.font.text = "sans-serif";
+  config.font.status = "monospace";
   config.font.size = 16;
 }
 
@@ -124,7 +127,7 @@ void cfg_read(const char *path, config_t **cfg) {
     char *namespace = line;
 
     if (streql(namespace, CONFIG_NAMESPACE_FONT)) {
-      readstr(config.font.family, CONFIG_FONT_FAMILY);
+      readstr(config.font.text, CONFIG_FONT_FAMILY);
 
       if (streql(key, CONFIG_FONT_SIZE)) {
         // FIXME: this feels unsafe
@@ -142,6 +145,7 @@ void cfg_read(const char *path, config_t **cfg) {
 
 void cfg_debug(void) {
   log_debug("configuration:", NULL);
-  log_debug("  font.family=%s", config.font.family);
+  log_debug("  font.text=%s", config.font.text);
+  log_debug("  font.status=%s", config.font.status);
   log_debug("  font.size=%u", config.font.size);
 }
