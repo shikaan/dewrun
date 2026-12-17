@@ -2,7 +2,7 @@
 
 #include <stdbool.h>
 
-#define NAME "dewtask"
+#define NAME "dewrun"
 
 typedef struct {
   bool debug;

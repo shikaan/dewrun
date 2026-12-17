@@ -20,6 +20,14 @@
 #define CONFIG_FONT_FAMILY "family"
 #define CONFIG_FONT_SIZE "size"
 
+#define CONFIG_NAMESPACE_COLOR "color"
+#define CONFIG_COLOR_OVERLAY "overlay"
+#define CONFIG_COLOR_TEXT "text"
+#define CONFIG_COLOR_BAR "bar"
+#define CONFIG_COLOR_STATUS "status"
+#define CONFIG_COLOR_SELECTED "selected"
+#define CONFIG_COLOR_ERROR "error"
+
 #ifndef SYSCONFDIR
 #define SYSCONFDIR "/etc"
 #endif
@@ -39,6 +47,13 @@ static void init(void) {
   config.font.text = "sans-serif";
   config.font.status = "monospace";
   config.font.size = 16;
+
+  config.color.overlay = 0x00000066;
+  config.color.text = 0xeaeaeaff;
+  config.color.bar = 0x000000ff;
+  config.color.status = 0xc4c8c6ff;
+  config.color.selected = 0x82a2beff;
+  config.color.error = 0xff6b6bff;
 }
 
 char *cfg_path(void) {
@@ -135,6 +150,15 @@ void cfg_read(const char *path, config_t **cfg) {
         continue;
       }
     }
+
+    if (streql(namespace, CONFIG_NAMESPACE_COLOR)) {
+      readcol(config.color.overlay, CONFIG_COLOR_OVERLAY);
+      readcol(config.color.text, CONFIG_COLOR_TEXT);
+      readcol(config.color.error, CONFIG_COLOR_ERROR);
+      readcol(config.color.selected, CONFIG_COLOR_SELECTED);
+      readcol(config.color.status, CONFIG_COLOR_STATUS);
+      readcol(config.color.bar, CONFIG_COLOR_BAR);
+    }
   }
 
   free(line);
@@ -148,4 +172,11 @@ void cfg_debug(void) {
   log_debug("  font.text=%s", config.font.text);
   log_debug("  font.status=%s", config.font.status);
   log_debug("  font.size=%u", config.font.size);
+
+  log_debug("  color.overlay=0x%08X", config.color.overlay);
+  log_debug("  color.text=0x%08X", config.color.text);
+  log_debug("  color.status=0x%08X", config.color.status);
+  log_debug("  color.error=0x%08X", config.color.error);
+  log_debug("  color.selected=0x%08X", config.color.selected);
+  log_debug("  color.bar=0x%08X", config.color.bar);
 }

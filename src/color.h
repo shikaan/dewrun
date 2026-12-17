@@ -1,5 +1,6 @@
 #pragma once
 
+#include <assert.h>
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -20,4 +21,8 @@ static inline color_t color_from_string(const char *str, color_t fallback) {
     return fallback;
 
   return (color_t)res;
+}
+
+static inline color_t color_opacity(color_t c, uint8_t percent) {
+  return (0xffffff00 & c) | percent;
 }

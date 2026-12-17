@@ -148,36 +148,35 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   if (ctx_get(w, h, ctx) != OK)
     return;
 
-  ui_start_frame(*ctx, 0x0000066);
+  ui_start_frame(*ctx, config->color.overlay);
 
   double inputw = config->font.size * 40;
   double inputh = config->font.size * 4;
   double inputx = (double)w / 2 - inputw / 2;
   double inputy = (double)h / 3;
 
-  const char *status =
-      "ENTER Run · SHIFT+ENTER Terminal · ESC Cancel";
+  const char *status = "ENTER Run · SHIFT+ENTER Terminal · ESC Cancel";
   ui_txt_t statusopts = {
       .font = fonts.status,
       .size = config->font.size,
       .align = UI_TXT_ALIGN_CENTER,
-      .color = 0xc4c8c6ff,
+      .color = config->color.status,
       .weight = UI_TXT_WEIGHT_BOLD,
   };
 
   ui_txt_bounds_t bounds;
   ui_txt_init(statusopts, status, &bounds);
   ui_txt_commit(statusopts, inputx + inputw / 2,
-                inputy - bounds.height - (double)config->font.size,
-                &bounds, status);
+                inputy - bounds.height - (double)config->font.size, &bounds,
+                status);
 
-  ui_rect(inputx, inputy, inputw, inputh, 0x000000ff);
+  ui_rect(inputx, inputy, inputw, inputh, config->color.bar);
 
   ui_txt_t textopts = {
       .font = fonts.text,
       .size = config->font.size * 1.5,
       .align = UI_TXT_ALIGN_LEFT,
-      .color = 0xffffffff,
+      .color = config->color.text,
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
@@ -189,20 +188,21 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   double resultybase = inputy + inputh;
   if (results) {
     double restxtx = resultx + config->font.size;
-    size_t nresults = results->len < MAX_FILTERED ? results->len : 5;
+    size_t nresults = results->len < MAX_FILTERED ? results->len : MAX_FILTERED;
     for (size_t i = 0; i < nresults; i++) {
       double resulty = resultybase + resulth * (double)i;
       double restxty =
           resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
 
-      color_t background = i + offset == selected_idx ? 0x82a2beff : 0x000000ff;
+      color_t background = i + offset == selected_idx ? config->color.selected
+                                                      : config->color.bar;
       ui_rect(inputx, resulty, resultw, resulth, background);
-      textopts.color = 0xffffff99;
+      textopts.color = color_opacity(config->color.text, 0x99);
       ui_txt(textopts, restxtx, restxty, results->buf[i + offset].buf);
     }
   }
 
-  textopts.color = 0xffffffff;
+  textopts.color = config->color.text;
   ui_txt_init(textopts, term.buf, &bounds);
   double txtx = inputx + config->font.size;
   double txty = inputy + inputh / 2 + (bounds.ascent - bounds.descent) / 2;
@@ -217,7 +217,7 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   double cursorh = bounds.ascent + bounds.descent;
   double cursorw = 2;
   double cursory = txty - bounds.ascent;
-  ui_rect(cursorx, cursory, cursorw, cursorh, 0xffffffff);
+  ui_rect(cursorx, cursory, cursorw, cursorh, config->color.text);
   term.buf[cursor] = backup;
 }
 
