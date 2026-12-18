@@ -178,6 +178,7 @@ main: CFLAGS += $(DEPS_CFLAGS) \
 main: LDLIBS += $(DEPS_LIBS)
 main: main.o protocols/wlr-layer-shell-unstable-v1.o \
 	protocols/xdg-shell-protocol.o src/log.o src/ctx.o src/shell.o src/timer.o \
-	src/ui.o src/cli.o src/config.o src/fuzzy.o src/spawn.o src/run.o src/hashmap.o
+	src/ui.o src/cli.o src/config.o src/fuzzy.o src/spawn.o src/bang.o src/run.o \
+	src/hashmap.o
 	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 

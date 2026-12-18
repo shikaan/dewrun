@@ -1,10 +1,10 @@
 #include "run.h"
+#include "array.h"
 #include "hashmap.h"
 #include "log.h"
+#include "result.h"
 #include <dirent.h>
 #include <errno.h>
-#include <src/array.h>
-#include <src/result.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,7 +55,7 @@ result_t run_init(literals_t **list) {
       cursor = NULL;
     }
 
-    string_t path = {entry_path, strlen(entry_path)};
+    literal_t path = {entry_path, strlen(entry_path)};
 
     if (map_has(&paths, path))
       continue;
@@ -64,15 +64,14 @@ result_t run_init(literals_t **list) {
     log_debug("listing files in %s", path.buf);
     DIR *dir = opendir(path.buf);
     if (!dir) {
-      log_warn("cannot open path %s: %s; skipping", path.buf,
-               strerror(errno));
+      log_warn("cannot open path %s: %s; skipping", path.buf, strerror(errno));
       continue;
     }
 
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
       if (entry->d_name[0] != '.') {
-        string_t entry_key = {strdup(entry->d_name), strlen(entry->d_name)};
+        literal_t entry_key = {strdup(entry->d_name), strlen(entry->d_name)};
         if (!map_has(&items, entry_key)) {
           result = map_put(&items, entry_key, NULL);
           if (result != OK)
@@ -82,7 +81,7 @@ result_t run_init(literals_t **list) {
     }
   }
 
-  qsort(items.keys, items.cap, sizeof(string_t), &cmp);
+  qsort(items.keys, items.cap, sizeof(literal_t), &cmp);
   results.buf = (literal_t *)items.keys;
   results.len = items.len;
 

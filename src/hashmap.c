@@ -1,13 +1,14 @@
 #include "hashmap.h"
 #include "utils.h"
 #include <assert.h>
+#include <src/result.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static inline size_t hash(string_t key, size_t len) {
+static inline size_t hash(literal_t key, size_t len) {
   uint64_t hash = 14695981039346656037U;
   const uint64_t prime = 1099511628211U;
 
@@ -19,13 +20,13 @@ static inline size_t hash(string_t key, size_t len) {
   return hash % len;
 }
 
-static inline result_t find(const map_t *self, string_t key, size_t *result) {
+static inline result_t find(const map_t *self, literal_t key, size_t *result) {
   assert(self && "map cannot be null");
   const size_t index = hash(key, self->cap);
 
   for (size_t i = 0; i < self->cap; i++) {
     size_t probed_idx = (index + i) % self->cap;
-    const string_t probed_key = self->keys[probed_idx];
+    const literal_t probed_key = self->keys[probed_idx];
 
     if (probed_key.len == 0) {
       return ERR_MAP_NOT_FOUND;
@@ -42,7 +43,7 @@ static inline result_t find(const map_t *self, string_t key, size_t *result) {
 
 static result_t grow(map_t *self) {
   const size_t new_cap = self->cap * 2;
-  string_t *new_keys = calloc(new_cap, sizeof(string_t));
+  literal_t *new_keys = calloc(new_cap, sizeof(string_t));
   if (!new_keys) {
     return ERR_MAP;
   }
@@ -53,7 +54,7 @@ static result_t grow(map_t *self) {
   }
 
   for (size_t i = 0; i < self->cap; i++) {
-    const string_t key = self->keys[i];
+    const literal_t key = self->keys[i];
     void *val = self->vals[i];
     if (key.len == 0)
       continue;
@@ -93,11 +94,11 @@ result_t map_init(map_t *self, size_t size) {
   return OK;
 }
 
-result_t map_put(map_t *self, string_t key, void *val) {
+result_t map_put(map_t *self, literal_t key, void *val) {
   assert(self && "map cannot be null");
 
   size_t index = hash(key, self->cap);
-  string_t old_key = self->keys[index];
+  literal_t old_key = self->keys[index];
 
   if (old_key.len > 0 && streql(key, old_key))
     return OK;
@@ -105,7 +106,7 @@ result_t map_put(map_t *self, string_t key, void *val) {
   if (old_key.len > 0) {
     for (size_t i = 0; i < self->cap; i++) {
       size_t probed_idx = (index + i) % self->cap;
-      const string_t probed_key = self->keys[probed_idx];
+      const literal_t probed_key = self->keys[probed_idx];
 
       if (probed_key.len == 0) {
         index = probed_idx;
@@ -133,10 +134,20 @@ set:
   return OK;
 }
 
-bool map_has(const map_t *self, string_t key) {
+bool map_has(const map_t *self, literal_t key) {
   assert(self && "map cannot be null");
   size_t index;
   return find(self, key, &index) == OK;
+}
+
+result_t map_get(const map_t *self, literal_t key, void **val) {
+  assert(self && "map cannot be null");
+  size_t index;
+  if (find(self, key, &index) != OK)
+    return ERR_MAP_NOT_FOUND;
+
+  (*val) = self->vals[index];
+  return OK;
 }
 
 void map_deinit(map_t *self) {
@@ -145,7 +156,7 @@ void map_deinit(map_t *self) {
 
   for (size_t i = 0; i < self->cap; i++) {
     if (self->keys[i].len > 0) {
-      free(self->keys[i].buf);
+      // free(self->keys[i].buf);
       self->keys[i].len = 0;
     }
     free(self->vals[i]);

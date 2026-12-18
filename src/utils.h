@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-static inline bool streql(string_t a, string_t b) {
+static inline bool streql(literal_t a, literal_t b) {
   if (a.len != b.len)
     return false;
 

@@ -9,6 +9,7 @@
 #include "src/spawn.h"
 #include "src/ui.h"
 #include <assert.h>
+#include <src/bang.h>
 #include <src/color.h>
 #include <src/run.h>
 #include <stddef.h>
@@ -22,17 +23,19 @@ static struct {
   ui_font_t *status;
 } fonts = {0};
 
-static literals_t *results = NULL;
+static indices_t *results = NULL;
 static Buffer(char, 1024) term = {0};
-static literals_t *input_list = NULL;
+static literals_t *bin_list = NULL;
 static literals_t *bang_list = NULL;
+static literals_t *preview_list = NULL;
 static size_t selected_idx = 0;
 static size_t offset = 0;
 static config_t *config = NULL;
 static size_t cursor = 0;
 
-// TODO: should this be configuration?
 enum { MAX_FILTERED = 5 };
+
+static inline bool isbang(void) { return (term.len > 0 && term.buf[0] == '!'); }
 
 static size_t utf8_cursor_retreat(const char *s, size_t i) {
   if (i == 0)
@@ -55,13 +58,10 @@ static size_t utf8_cursor_advance(const char *s, size_t len, size_t i) {
 }
 
 void find(void) {
-  if (term.len > 0 && term.buf[0] == '!') {
-    literal_t bang;
-    bang.buf = term.buf + 1;
-    bang.len = term.len - 1;
-    fuz_find(bang, bang_list, &results);
+  if (isbang()) {
+    fuz_find(ToSliceN(literal_t, term, 1), bang_list, &results);
   } else {
-    fuz_find(ToSlice(literal_t, term), input_list, &results);
+    fuz_find(ToSlice(literal_t, term), bin_list, &results);
   }
 }
 
@@ -131,22 +131,26 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       break;
     case SHL_KEY_CANCEL:
       exit(0);
-    case SHL_KEY_CONFIRM:
+    case SHL_KEY_CONFIRM: {
       if (results->len == 0)
         break;
-      if (spw_launch(results->buf[selected_idx].buf) == OK) {
+      const char *command = bin_list->buf[results->buf[selected_idx]].buf;
+      if (spw_launch(command) == OK) {
         exit(0);
       }
       // TODO: error handling
       break;
-    case SHL_KEY_CONFIRM_SPECIAL:
+    }
+    case SHL_KEY_CONFIRM_SPECIAL: {
       if (results->len == 0)
         break;
-      if (spw_launch_term(results->buf[selected_idx].buf) == OK) {
+      const char *command = bin_list->buf[results->buf[selected_idx]].buf;
+      if (spw_launch_term(command) == OK) {
         exit(0);
       }
       // TODO: error handling
       break;
+    }
     case SHL_KEY_UNKNOWN:
     default:
       return false;
@@ -167,6 +171,9 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   double inputx = (double)w / 2 - inputw / 2;
   double inputy = (double)h / 3;
 
+  ui_txt_bounds_t bounds;
+  ui_txt_bounds_t prevbounds;
+
   const char *status = "ENTER Run · SHIFT+ENTER Terminal · ESC Cancel";
   ui_txt_t statusopts = {
       .font = fonts.status,
@@ -176,31 +183,41 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
       .weight = UI_TXT_WEIGHT_BOLD,
   };
 
-  ui_txt_bounds_t bounds;
   ui_txt_init(statusopts, status, &bounds);
   ui_txt_commit(statusopts, inputx + inputw / 2,
-                inputy - bounds.height - (double)config->font.size, &bounds,
+                inputy - bounds.height - (double)config->font.size / 2, &bounds,
                 status);
 
   ui_rect(inputx, inputy, inputw, inputh, config->color.bar);
 
-  ui_txt_t textopts = {
+  ui_txt_t restxtopts = {
       .font = fonts.text,
-      .size = config->font.size * 1.5,
+      .size = config->font.size * 1.25,
       .align = UI_TXT_ALIGN_LEFT,
       .color = config->color.text,
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
-  ui_txt_init(textopts, term.buf, &bounds);
+  ui_txt_t prevtxtopts = {
+      .font = fonts.status,
+      .size = config->font.size,
+      .align = UI_TXT_ALIGN_RIGHT,
+      .color = config->color.text,
+      .weight = UI_TXT_WEIGHT_NORMAL,
+  };
+
+  ui_txt_init(restxtopts, term.buf, &bounds);
+  ui_txt_init(prevtxtopts, term.buf, &prevbounds);
 
   double resultw = inputw;
   double resulth = inputh;
   double resultx = inputx;
   double resultybase = inputy + inputh;
   if (results) {
-    double restxtx = resultx + config->font.size;
+    double padx = config->font.size;
+    double restxtx = resultx + padx;
     size_t nresults = results->len < MAX_FILTERED ? results->len : MAX_FILTERED;
+    const bool bang = isbang();
     for (size_t i = 0; i < nresults; i++) {
       double resulty = resultybase + resulth * (double)i;
       double restxty =
@@ -209,22 +226,34 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
       color_t background = i + offset == selected_idx ? config->color.selected
                                                       : config->color.bar;
       ui_rect(inputx, resulty, resultw, resulth, background);
-      textopts.color = color_opacity(config->color.text, 0x99);
-      ui_txt(textopts, restxtx, restxty, results->buf[i + offset].buf);
+      restxtopts.color = color_opacity(config->color.text, 0x99);
+      size_t index = results->buf[i + offset];
+      literal_t item = (bang ? bang_list : bin_list)->buf[index];
+      ui_txt(restxtopts, restxtx, restxty, item.buf);
+
+      if (bang) {
+        // TODO: do we really need a map for this? Maybe just an array would do
+        double prevtxty = resulty + resulth / 2 +
+                          (prevbounds.ascent - prevbounds.descent) / 2;
+        ui_txt(prevtxtopts, inputx + inputw - padx, prevtxty,
+               preview_list->buf[index].buf);
+      }
     }
   }
 
-  textopts.color = config->color.text;
-  ui_txt_init(textopts, term.buf, &bounds);
+  restxtopts.align = UI_TXT_ALIGN_LEFT;
+  restxtopts.font = fonts.text;
+  restxtopts.color = config->color.text;
+  ui_txt_init(restxtopts, term.buf, &bounds);
   double txtx = inputx + config->font.size;
   double txty = inputy + inputh / 2 + (bounds.ascent - bounds.descent) / 2;
   if (term.len) {
-    ui_txt_commit(textopts, txtx, txty, &bounds, term.buf);
+    ui_txt_commit(restxtopts, txtx, txty, &bounds, term.buf);
   }
 
   char backup = term.buf[cursor];
   term.buf[cursor] = 0;
-  ui_txt_init(textopts, term.buf, &bounds);
+  ui_txt_init(restxtopts, term.buf, &bounds);
   double cursorx = txtx + bounds.x_advance;
   double cursorh = bounds.ascent + bounds.descent;
   double cursorw = 2;
@@ -278,16 +307,11 @@ int main(int argc, char *const *argv) {
   ui_font_family(config->font.status, &fonts.status);
 
   // TODO: this list leaks memory. Should be cleaned up before closing.
-  run_init(&input_list);
+  run_init(&bin_list);
+  bang_init(config->bangs, &bang_list, &preview_list);
 
-  // FIXME: temporary
-  literals_t lls = {0};
-  literal_t lits[2] = {{"calc", 5}, {"ddg", 4}};
-  lls.buf = lits;
-  lls.len = ArraySize(lits);
-  bang_list = &lls;
-
-  fuz_find(ToSlice(literal_t, term), input_list, &results);
+  // Prime the list
+  find();
 
   return shl_run() == OK ? 0 : 1;
 }

@@ -1,7 +1,9 @@
 #include "config.h"
 #include "cli.h"
+#include "hashmap.h"
 #include "log.h"
 #include <assert.h>
+#include <src/array.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,8 +11,6 @@
 #include <string.h>
 #include <unistd.h>
 #include <wordexp.h>
-
-#define len(Array) sizeof(Array) / sizeof(Array[0])
 
 #define CONFIG_VALUE_SEPARATOR '='
 #define CONFIG_NAMESPACE_SEPARATOR '.'
@@ -28,7 +28,7 @@
 #define CONFIG_COLOR_SELECTED "selected"
 #define CONFIG_COLOR_ERROR "error"
 
-#define CONFIG_NAMESPACE_BANGS "bangs"
+#define CONFIG_NAMESPACE_BANGS "bang"
 
 #ifndef SYSCONFDIR
 #define SYSCONFDIR "/etc"
@@ -56,6 +56,8 @@ static void init(void) {
   config.color.status = 0xc4c8c6ff;
   config.color.selected = 0x82a2beff;
   config.color.error = 0xff6b6bff;
+
+  map_init(&config.bangs, 2);
 }
 
 char *cfg_path(void) {
@@ -67,7 +69,7 @@ char *cfg_path(void) {
 
   wordexp_t p;
   char *path;
-  for (size_t i = 0; i < len(config_paths); ++i) {
+  for (size_t i = 0; i < ArraySize(config_paths); ++i) {
     if (wordexp(config_paths[i], &p, 0) == 0) {
       path = strdup(p.we_wordv[0]);
       wordfree(&p);
@@ -160,10 +162,12 @@ void cfg_read(const char *path, config_t **cfg) {
       readcol(config.color.selected, CONFIG_COLOR_SELECTED);
       readcol(config.color.status, CONFIG_COLOR_STATUS);
       readcol(config.color.bar, CONFIG_COLOR_BAR);
+      continue;
     }
 
     if (streql(namespace, CONFIG_NAMESPACE_BANGS)) {
-
+      literal_t bangkey = {strdup(key), strlen(key)};
+      map_put(&config.bangs, bangkey, strdup(value));
     }
   }
 
@@ -185,4 +189,10 @@ void cfg_debug(void) {
   log_debug("  color.error=0x%08X", config.color.error);
   log_debug("  color.selected=0x%08X", config.color.selected);
   log_debug("  color.bar=0x%08X", config.color.bar);
+
+  for (size_t i = 0; i < config.bangs.len; i++) {
+    if (config.bangs.keys[i].len > 0) {
+      log_debug("  bang.%s=%s", config.bangs.keys[i].buf, config.bangs.vals[i]);
+    }
+  }
 }

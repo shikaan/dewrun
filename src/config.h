@@ -1,6 +1,7 @@
 #pragma once
 
-#include <src/color.h>
+#include "color.h"
+#include "hashmap.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -18,6 +19,7 @@ typedef struct {
     color_t selected;
     color_t bar;
   } color;
+  map_t bangs;
 } config_t;
 
 char *cfg_path(void);
