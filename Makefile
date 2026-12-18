@@ -100,26 +100,26 @@ install:
 		echo "ERROR: missing binary. Run 'make all' first."; \
 		exit 1; \
 	fi
-	@echo "Installing dewsesh..."
-	@install -Dm755 main ${BINDIR}/dewsesh
-	@echo "  Executable : ${BINDIR}/dewsesh"
-	@if [ -f dewsesh.1.roff ]; then \
-		install -Dm644 dewsesh.1.roff ${MANDIR}/dewsesh.1; \
-		echo "  Man        : ${MANDIR}/dewsesh.1"; \
+	@echo "Installing dewrun..."
+	@install -Dm755 main ${BINDIR}/dewrun
+	@echo "  Executable : ${BINDIR}/dewrun"
+	@if [ -f dewrun.1.roff ]; then \
+		install -Dm644 dewrun.1.roff ${MANDIR}/dewrun.1; \
+		echo "  Man        : ${MANDIR}/dewrun.1"; \
 	fi
-	@install -Dm644 completions/dewsesh.bash ${BASHDIR}/dewsesh
-	@install -Dm644 completions/dewsesh.zsh ${ZSHDIR}/_dewsesh
-	@install -Dm644 completions/dewsesh.fish ${FISHDIR}/dewsesh.fish
+	@install -Dm644 completions/dewrun.bash ${BASHDIR}/dewrun
+	@install -Dm644 completions/dewrun.zsh ${ZSHDIR}/_dewrun
+	@install -Dm644 completions/dewrun.fish ${FISHDIR}/dewrun.fish
 	@echo "  Completions: ${BASHDIR}, ${ZSHDIR}, ${FISHDIR}"
-	@echo "Installing dewsesh... DONE"
+	@echo "Installing dewrun... DONE"
 
 ### docs - generate the manpage from the scdoc template
 docs:
 	@if command -v scdoc > /dev/null 2>&1; then \
-		echo "Generating manpage dewtask.1.roff..."; \
-		sed "s/##VERSION##/${VERSION}/g; s/##SHA##/${SHA}/g" dewtask.1.scd.tpl > dewtask.1.scd; \
-		scdoc < dewtask.1.scd > dewtask.1.roff; \
-		echo "Generating manpage dewtask.1.roff... DONE"; \
+		echo "Generating manpage dewrun.1.roff..."; \
+		sed "s/##VERSION##/${VERSION}/g; s/##SHA##/${SHA}/g" dewrun.1.scd.tpl > dewrun.1.scd; \
+		scdoc < dewrun.1.scd > dewrun.1.roff; \
+		echo "Generating manpage dewrun.1.roff... DONE"; \
 	else \
 		echo "WARN: Unable to find scdoc. Skipping manpage generation."; \
 	fi
@@ -178,6 +178,6 @@ main: CFLAGS += $(DEPS_CFLAGS) \
 main: LDLIBS += $(DEPS_LIBS)
 main: main.o protocols/wlr-layer-shell-unstable-v1.o \
 	protocols/xdg-shell-protocol.o src/log.o src/ctx.o src/shell.o src/timer.o \
-	src/ui.o src/cli.o src/config.o src/fuzzy.o src/spawn.o src/run.o src/hashset.o
+	src/ui.o src/cli.o src/config.o src/fuzzy.o src/spawn.o src/run.o src/hashmap.o
 	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 

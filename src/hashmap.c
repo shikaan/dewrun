@@ -1,4 +1,4 @@
-#include "hashset.h"
+#include "hashmap.h"
 #include "utils.h"
 #include <assert.h>
 #include <stddef.h>
@@ -19,13 +19,13 @@ static inline size_t hash(string_t key, size_t len) {
   return hash % len;
 }
 
-static inline result_t find(const set_t *self, string_t key, size_t *result) {
+static inline result_t find(const map_t *self, string_t key, size_t *result) {
   assert(self && "set cannot be null");
   const size_t index = hash(key, self->cap);
 
   for (size_t i = 0; i < self->cap; i++) {
     size_t probed_idx = (index + i) % self->cap;
-    const string_t probed_key = self->buf[probed_idx];
+    const string_t probed_key = self->keys[probed_idx];
 
     if (probed_key.len == 0) {
       return ERR_SET_NOT_FOUND;
@@ -40,38 +40,51 @@ static inline result_t find(const set_t *self, string_t key, size_t *result) {
   return ERR_SET_NOT_FOUND;
 }
 
-static result_t grow(set_t *self) {
+static result_t grow(map_t *self) {
   const size_t new_cap = self->cap * 2;
-  string_t *new_buf = calloc(new_cap, sizeof(string_t));
-  if (!new_buf) {
+  string_t *new_keys = calloc(new_cap, sizeof(string_t));
+  if (!new_keys) {
+    return ERR_SET;
+  }
+
+  void **new_vals = calloc(new_cap, sizeof(void *));
+  if (!new_vals) {
     return ERR_SET;
   }
 
   for (size_t i = 0; i < self->cap; i++) {
-    const string_t key = self->buf[i];
+    const string_t key = self->keys[i];
+    void *val = self->vals[i];
     if (key.len == 0)
       continue;
 
     size_t index = hash(key, new_cap);
-    while (new_buf[index].len > 0) {
+    while (new_keys[index].len > 0) {
       index = (index + 1) % new_cap;
     }
 
-    new_buf[index] = key;
+    new_keys[index] = key;
+    new_vals[index] = val;
   }
 
-  free(self->buf);
-  self->buf = new_buf;
+  free(self->keys);
+  free(self->vals);
+  self->keys = new_keys;
+  self->vals = new_vals;
   self->cap = new_cap;
   return OK;
 }
 
-result_t set_init(set_t *self, size_t size) {
+result_t map_init(map_t *self, size_t size) {
   assert(size != 0 && "size cannot be null");
   assert(self && "set cannot be null");
 
-  self->buf = calloc(size, sizeof(string_t));
-  if (!self->buf) {
+  self->keys = calloc(size, sizeof(string_t));
+  if (!self->keys) {
+    return ERR_SET;
+  }
+  self->vals = calloc(size, sizeof(void *));
+  if (!self->keys) {
     return ERR_SET;
   }
 
@@ -80,11 +93,11 @@ result_t set_init(set_t *self, size_t size) {
   return OK;
 }
 
-result_t set_add(set_t *self, string_t key) {
+result_t map_put(map_t *self, string_t key, void *val) {
   assert(self && "set cannot be null");
 
   size_t index = hash(key, self->cap);
-  string_t old_key = self->buf[index];
+  string_t old_key = self->keys[index];
 
   if (old_key.len > 0 && streql(key, old_key))
     return OK;
@@ -92,7 +105,7 @@ result_t set_add(set_t *self, string_t key) {
   if (old_key.len > 0) {
     for (size_t i = 0; i < self->cap; i++) {
       size_t probed_idx = (index + i) % self->cap;
-      const string_t probed_key = self->buf[probed_idx];
+      const string_t probed_key = self->keys[probed_idx];
 
       if (probed_key.len == 0) {
         index = probed_idx;
@@ -110,34 +123,38 @@ set:
     result_t res = grow(self);
     if (res != OK)
       return res;
-    return set_add(self, key);
+    return map_put(self, key, val);
   }
 
-  self->buf[index].buf = key.buf;
-  self->buf[index].len = key.len;
+  self->keys[index].buf = key.buf;
+  self->keys[index].len = key.len;
+  self->vals[index] = val;
   self->len++;
   return OK;
 }
 
-bool set_has(const set_t *self, string_t key) {
+bool map_has(const map_t *self, string_t key) {
   assert(self && "set cannot be null");
   size_t index;
   return find(self, key, &index) == OK;
 }
 
-void set_deinit(set_t *self) {
+void map_deinit(map_t *self) {
   if (!self)
     return;
 
   for (size_t i = 0; i < self->cap; i++) {
-    if (self->buf[i].len > 0) {
-      free(self->buf[i].buf);
-      self->buf[i].len = 0;
+    if (self->keys[i].len > 0) {
+      free(self->keys[i].buf);
+      self->keys[i].len = 0;
     }
+    free(self->vals[i]);
   }
 
-  free(self->buf);
-  self->buf = NULL;
+  free(self->keys);
+  free(self->vals);
+  self->keys = NULL;
+  self->vals = NULL;
   self->cap = 0;
   self->len = 0;
 }
