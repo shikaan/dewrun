@@ -28,6 +28,8 @@
 #define CONFIG_COLOR_SELECTED "selected"
 #define CONFIG_COLOR_ERROR "error"
 
+#define CONFIG_NAMESPACE_BANGS "bangs"
+
 #ifndef SYSCONFDIR
 #define SYSCONFDIR "/etc"
 #endif
@@ -158,6 +160,10 @@ void cfg_read(const char *path, config_t **cfg) {
       readcol(config.color.selected, CONFIG_COLOR_SELECTED);
       readcol(config.color.status, CONFIG_COLOR_STATUS);
       readcol(config.color.bar, CONFIG_COLOR_BAR);
+    }
+
+    if (streql(namespace, CONFIG_NAMESPACE_BANGS)) {
+
     }
   }
 

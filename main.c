@@ -25,6 +25,7 @@ static struct {
 static literals_t *results = NULL;
 static Buffer(char, 1024) term = {0};
 static literals_t *input_list = NULL;
+static literals_t *bang_list = NULL;
 static size_t selected_idx = 0;
 static size_t offset = 0;
 static config_t *config = NULL;
@@ -53,6 +54,17 @@ static size_t utf8_cursor_advance(const char *s, size_t len, size_t i) {
   return i;
 }
 
+void find(void) {
+  if (term.len > 0 && term.buf[0] == '!') {
+    literal_t bang;
+    bang.buf = term.buf + 1;
+    bang.len = term.len - 1;
+    fuz_find(bang, bang_list, &results);
+  } else {
+    fuz_find(ToSlice(literal_t, term), input_list, &results);
+  }
+}
+
 bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
   if (evt == SHL_KBD_EVENT_KEYDOWN) {
     switch (key) {
@@ -66,7 +78,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.buf[term.len] = 0;
       cursor += len;
 
-      fuz_find(ToSlice(literal_t, term), input_list, &results);
+      find();
       selected_idx = 0;
       offset = 0;
       break;
@@ -81,7 +93,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.buf[term.len] = 0;
       cursor = prev;
 
-      fuz_find(ToSlice(literal_t, term), input_list, &results);
+      find();
       selected_idx = 0;
       offset = 0;
       break;
@@ -95,7 +107,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.len -= next - cursor;
       term.buf[term.len] = 0;
 
-      fuz_find(ToSlice(literal_t, term), input_list, &results);
+      find();
       selected_idx = 0;
       offset = 0;
       break;
@@ -267,6 +279,14 @@ int main(int argc, char *const *argv) {
 
   // TODO: this list leaks memory. Should be cleaned up before closing.
   run_init(&input_list);
+
+  // FIXME: temporary
+  literals_t lls = {0};
+  literal_t lits[2] = {{"calc", 5}, {"ddg", 4}};
+  lls.buf = lits;
+  lls.len = ArraySize(lits);
+  bang_list = &lls;
+
   fuz_find(ToSlice(literal_t, term), input_list, &results);
 
   return shl_run() == OK ? 0 : 1;

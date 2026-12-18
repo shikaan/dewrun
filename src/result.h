@@ -34,8 +34,8 @@ typedef enum {
   ERR_FUZ,
   ERR_FUZ_ALLOC,
 
-  ERR_SET,
-  ERR_SET_NOT_FOUND,
+  ERR_MAP,
+  ERR_MAP_NOT_FOUND,
 
   RESULTS
 } result_t;
