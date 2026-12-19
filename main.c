@@ -51,8 +51,6 @@ typedef enum {
 } ui_mode_t;
 static ui_mode_t mode = MODE_BIN_SEARCH;
 
-static inline bool isbang(void) { return (term.len > 0 && term.buf[0] == '!'); }
-
 static size_t utf8_cursor_retreat(const char *s, size_t i) {
   if (i == 0)
     return 0;
