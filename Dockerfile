@@ -6,6 +6,7 @@ run apt update
 run apt install -y \
   build-essential \
   pkg-config \
+  inotify-tools \
   git \
   scdoc 
 

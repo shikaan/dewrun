@@ -138,6 +138,10 @@ help:
 clean:
 	rm -f main *.o src/*.o protocols/*.c protocols/*.h
 
+### watch - watch source folder and rebuild
+watch: clean
+	@while inotifywait -r -e modify src; do make; done
+
 # ---------------------
 
 protocols/xdg-shell-protocol.h:
@@ -171,6 +175,7 @@ src/shell.o: src/log.o src/ctx.o src/timer.o \
 	protocols/wlr-layer-shell-unstable-v1.h
 src/config.o: src/log.o
 src/run.o: src/log.o
+src/bang.o: src/log.o
 src/spawn.o: src/log.o
 
 main: CFLAGS += $(DEPS_CFLAGS) \
