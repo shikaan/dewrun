@@ -140,7 +140,7 @@ clean:
 
 ### watch - watch source folder and rebuild
 watch: clean
-	@while inotifywait -r -e modify src; do make; done
+	@while inotifywait -r -e modify .; do make BUILD_TYPE=debug; done
 
 # ---------------------
 

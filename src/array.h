@@ -16,6 +16,7 @@
 #define ArraySize(Array) sizeof(Array) / sizeof(Array[0])
 #define ToSlice(Type, Array) ((Type){(Array).buf, (Array).len})
 #define ToSliceN(Type, Array, N) ((Type){(Array).buf + N, (Array).len - N})
+#define IsEmpty(ArrayPtr) ((!ArrayPtr) || (ArrayPtr)->len == 0)
 
 typedef Slice(const char) literal_t;
 typedef Slice(char) string_t;

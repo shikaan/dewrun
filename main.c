@@ -23,11 +23,14 @@ static struct {
   ui_font_t *status;
 } fonts = {0};
 
+static struct {
+  literals_t *bin;
+  literals_t *bang;
+  literals_t *preview;
+} lists = {0};
+
 static indices_t *results = NULL;
 static Buffer(char, 1024) term = {0};
-static literals_t *bin_list = NULL;
-static literals_t *bang_list = NULL;
-static literals_t *preview_list = NULL;
 static size_t selected_idx = 0;
 static size_t offset = 0;
 static config_t *config = NULL;
@@ -58,13 +61,11 @@ static size_t utf8_cursor_advance(const char *s, size_t len, size_t i) {
 }
 
 void find(void) {
-  if (isbang()) {
-    fuz_find(ToSliceN(literal_t, term, 1), bang_list, &results);
+  if (isbang() && !IsEmpty(lists.bang)) {
+    fuz_find(ToSliceN(literal_t, term, 1), lists.bang, &results);
   } else {
-    fuz_find(ToSlice(literal_t, term), bin_list, &results);
+    fuz_find(ToSlice(literal_t, term), lists.bin, &results);
   }
-  log_debug("f results %p", results);
-  log_debug("f results buf %p", results->buf);
 }
 
 bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
@@ -136,7 +137,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
     case SHL_KEY_CONFIRM: {
       if (results->len == 0)
         break;
-      const char *command = bin_list->buf[results->buf[selected_idx]].buf;
+      const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
       if (spw_launch(command) == OK) {
         exit(0);
       }
@@ -146,7 +147,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
     case SHL_KEY_CONFIRM_SPECIAL: {
       if (results->len == 0)
         break;
-      const char *command = bin_list->buf[results->buf[selected_idx]].buf;
+      const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
       if (spw_launch_term(command) == OK) {
         exit(0);
       }
@@ -230,15 +231,15 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
       ui_rect(inputx, resulty, resultw, resulth, background);
       restxtopts.color = color_opacity(config->color.text, 0x99);
       size_t index = results->buf[i + offset];
-      literal_t item = (bang ? bang_list : bin_list)->buf[index];
+      literal_t item = (bang ? lists.bang : lists.bin)->buf[index];
       ui_txt(restxtopts, restxtx, restxty, item.buf);
 
       if (bang) {
         double prevtxty = resulty + resulth / 2 +
                           (prevbounds.ascent - prevbounds.descent) / 2;
-        log_debug("prev %s", preview_list->buf[index].buf);
+        log_debug("prev %s", lists.preview->buf[index].buf);
         ui_txt(prevtxtopts, inputx + inputw - padx, prevtxty,
-               preview_list->buf[index].buf);
+               lists.preview->buf[index].buf);
       }
     }
   }
@@ -308,8 +309,8 @@ int main(int argc, char *const *argv) {
   ui_font_family(config->font.text, &fonts.text);
   ui_font_family(config->font.status, &fonts.status);
 
-  run_init(&bin_list);
-  bang_init(config, &bang_list, &preview_list);
+  run_init(&lists.bin);
+  bang_init(config, &lists.bang, &lists.preview);
 
   // Prime the list
   find();

@@ -13,8 +13,6 @@ enum { BANG_PREVIEW_LENGTH = 40 };
 result_t bang_init(const config_t *config, literals_t **keys,
                    literals_t **previews) {
   if (config->bangs.len == 0) {
-    (*keys)->len = 0;
-    (*previews)->len = 0;
     log_debug("no bangs provided", NULL);
     return OK;
   }
