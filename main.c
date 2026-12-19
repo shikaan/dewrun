@@ -63,6 +63,8 @@ void find(void) {
   } else {
     fuz_find(ToSlice(literal_t, term), bin_list, &results);
   }
+  log_debug("f results %p", results);
+  log_debug("f results buf %p", results->buf);
 }
 
 bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
@@ -232,9 +234,9 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
       ui_txt(restxtopts, restxtx, restxty, item.buf);
 
       if (bang) {
-        // TODO: do we really need a map for this? Maybe just an array would do
         double prevtxty = resulty + resulth / 2 +
                           (prevbounds.ascent - prevbounds.descent) / 2;
+        log_debug("prev %s", preview_list->buf[index].buf);
         ui_txt(prevtxtopts, inputx + inputw - padx, prevtxty,
                preview_list->buf[index].buf);
       }
@@ -306,9 +308,8 @@ int main(int argc, char *const *argv) {
   ui_font_family(config->font.text, &fonts.text);
   ui_font_family(config->font.status, &fonts.status);
 
-  // TODO: this list leaks memory. Should be cleaned up before closing.
   run_init(&bin_list);
-  bang_init(config->bangs, &bang_list, &preview_list);
+  bang_init(config, &bang_list, &preview_list);
 
   // Prime the list
   find();

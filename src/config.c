@@ -1,6 +1,5 @@
 #include "config.h"
 #include "cli.h"
-#include "hashmap.h"
 #include "log.h"
 #include <assert.h>
 #include <src/array.h>
@@ -28,7 +27,7 @@
 #define CONFIG_COLOR_SELECTED "selected"
 #define CONFIG_COLOR_ERROR "error"
 
-#define CONFIG_NAMESPACE_BANGS "bang"
+#define CONFIG_NAMESPACE_BANG "bang"
 
 #ifndef SYSCONFDIR
 #define SYSCONFDIR "/etc"
@@ -57,7 +56,9 @@ static void init(void) {
   config.color.selected = 0x82a2beff;
   config.color.error = 0xff6b6bff;
 
-  map_init(&config.bangs, 2);
+  config.bangs.keys = NULL;
+  config.bangs.vals = NULL;
+  config.bangs.len = 0;
 }
 
 char *cfg_path(void) {
@@ -165,9 +166,21 @@ void cfg_read(const char *path, config_t **cfg) {
       continue;
     }
 
-    if (streql(namespace, CONFIG_NAMESPACE_BANGS)) {
-      literal_t bangkey = {strdup(key), strlen(key)};
-      map_put(&config.bangs, bangkey, strdup(value));
+    if (streql(namespace, CONFIG_NAMESPACE_BANG)) {
+      size_t sz = sizeof(literal_t) * (config.bangs.len + 1);
+      config.bangs.keys = realloc(config.bangs.keys, sz);
+      config.bangs.vals = realloc(config.bangs.vals, sz);
+      if (!config.bangs.keys || !config.bangs.vals) {
+        log_error("cannot allocate memory", NULL);
+        return;
+      }
+      log_debug("vaaleu %s", value);
+      config.bangs.keys[config.bangs.len].buf = strdup(key);
+      config.bangs.keys[config.bangs.len].len = strlen(key);
+
+      config.bangs.vals[config.bangs.len].buf = strdup(value);
+      config.bangs.vals[config.bangs.len].len = strlen(value);
+      config.bangs.len++;
     }
   }
 
@@ -191,8 +204,7 @@ void cfg_debug(void) {
   log_debug("  color.bar=0x%08X", config.color.bar);
 
   for (size_t i = 0; i < config.bangs.len; i++) {
-    if (config.bangs.keys[i].len > 0) {
-      log_debug("  bang.%s=%s", config.bangs.keys[i].buf, config.bangs.vals[i]);
-    }
+    log_debug("  bang.%s=%s", config.bangs.keys[i].buf,
+              config.bangs.vals[i].buf);
   }
 }

@@ -1,7 +1,7 @@
-#include "hashmap.h"
+#include "hashset.h"
 #include "utils.h"
 #include <assert.h>
-#include <src/result.h>
+#include <src/array.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,13 +20,13 @@ static inline size_t hash(literal_t key, size_t len) {
   return hash % len;
 }
 
-static inline result_t find(const map_t *self, literal_t key, size_t *result) {
-  assert(self && "map cannot be null");
+static inline result_t find(const set_t *self, literal_t key, size_t *result) {
+  assert(self && "set cannot be null");
   const size_t index = hash(key, self->cap);
 
   for (size_t i = 0; i < self->cap; i++) {
     size_t probed_idx = (index + i) % self->cap;
-    const literal_t probed_key = self->keys[probed_idx];
+    const literal_t probed_key = self->buf[probed_idx];
 
     if (probed_key.len == 0) {
       return ERR_MAP_NOT_FOUND;
@@ -41,51 +41,38 @@ static inline result_t find(const map_t *self, literal_t key, size_t *result) {
   return ERR_MAP_NOT_FOUND;
 }
 
-static result_t grow(map_t *self) {
+static result_t grow(set_t *self) {
   const size_t new_cap = self->cap * 2;
-  literal_t *new_keys = calloc(new_cap, sizeof(string_t));
-  if (!new_keys) {
-    return ERR_MAP;
-  }
-
-  void **new_vals = calloc(new_cap, sizeof(void *));
-  if (!new_vals) {
+  literal_t *new_buf = calloc(new_cap, sizeof(string_t));
+  if (!new_buf) {
     return ERR_MAP;
   }
 
   for (size_t i = 0; i < self->cap; i++) {
-    const literal_t key = self->keys[i];
-    void *val = self->vals[i];
+    const literal_t key = self->buf[i];
     if (key.len == 0)
       continue;
 
     size_t index = hash(key, new_cap);
-    while (new_keys[index].len > 0) {
+    while (new_buf[index].len > 0) {
       index = (index + 1) % new_cap;
     }
 
-    new_keys[index] = key;
-    new_vals[index] = val;
+    new_buf[index] = key;
   }
 
-  free(self->keys);
-  free(self->vals);
-  self->keys = new_keys;
-  self->vals = new_vals;
+  free(self->buf);
+  self->buf = new_buf;
   self->cap = new_cap;
   return OK;
 }
 
-result_t map_init(map_t *self, size_t size) {
+result_t set_init(set_t *self, size_t size) {
   assert(size != 0 && "size cannot be null");
   assert(self && "set cannot be null");
 
-  self->keys = calloc(size, sizeof(string_t));
-  if (!self->keys) {
-    return ERR_MAP;
-  }
-  self->vals = calloc(size, sizeof(void *));
-  if (!self->vals) {
+  self->buf = calloc(size, sizeof(string_t));
+  if (!self->buf) {
     return ERR_MAP;
   }
 
@@ -94,11 +81,11 @@ result_t map_init(map_t *self, size_t size) {
   return OK;
 }
 
-result_t map_put(map_t *self, literal_t key, void *val) {
-  assert(self && "map cannot be null");
+result_t set_add(set_t *self, literal_t key) {
+  assert(self && "set cannot be null");
 
   size_t index = hash(key, self->cap);
-  literal_t old_key = self->keys[index];
+  literal_t old_key = self->buf[index];
 
   if (old_key.len > 0 && streql(key, old_key))
     return OK;
@@ -106,7 +93,7 @@ result_t map_put(map_t *self, literal_t key, void *val) {
   if (old_key.len > 0) {
     for (size_t i = 0; i < self->cap; i++) {
       size_t probed_idx = (index + i) % self->cap;
-      const literal_t probed_key = self->keys[probed_idx];
+      const literal_t probed_key = self->buf[probed_idx];
 
       if (probed_key.len == 0) {
         index = probed_idx;
@@ -124,48 +111,35 @@ set:
     result_t res = grow(self);
     if (res != OK)
       return res;
-    return map_put(self, key, val);
+    return set_add(self, key);
   }
 
-  self->keys[index].buf = key.buf;
-  self->keys[index].len = key.len;
-  self->vals[index] = val;
+  self->buf[index].buf = key.buf;
+  self->buf[index].len = key.len;
   self->len++;
   return OK;
 }
 
-bool map_has(const map_t *self, literal_t key) {
-  assert(self && "map cannot be null");
+bool set_has(const set_t *self, literal_t key) {
+  assert(self && "set cannot be null");
   size_t index;
   return find(self, key, &index) == OK;
 }
 
-result_t map_get(const map_t *self, literal_t key, void **val) {
-  assert(self && "map cannot be null");
-  size_t index;
-  if (find(self, key, &index) != OK)
-    return ERR_MAP_NOT_FOUND;
-
-  (*val) = self->vals[index];
-  return OK;
-}
-
-void map_deinit(map_t *self) {
+void set_deinit(set_t *self) {
   if (!self)
     return;
 
   for (size_t i = 0; i < self->cap; i++) {
-    if (self->keys[i].len > 0) {
-      // free(self->keys[i].buf);
-      self->keys[i].len = 0;
+    if (self->buf[i].len > 0) {
+      // TOOO: how to free this guy?
+      // free(self->buf[i].buf);
+      self->buf[i].len = 0;
     }
-    free(self->vals[i]);
   }
 
-  free(self->keys);
-  free(self->vals);
-  self->keys = NULL;
-  self->vals = NULL;
+  free(self->buf);
+  self->buf = NULL;
   self->cap = 0;
   self->len = 0;
 }

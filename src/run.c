@@ -1,6 +1,6 @@
 #include "run.h"
 #include "array.h"
-#include "hashmap.h"
+#include "hashset.h"
 #include "log.h"
 #include "result.h"
 #include <dirent.h>
@@ -32,14 +32,14 @@ result_t run_init(literals_t **list) {
 
   // touching directly the path env breaks the environment
   char *pathstr = strdup(path_env);
-  map_t items = {0};
-  map_t paths = {0};
+  set_t items = {0};
+  set_t paths = {0};
 
-  result = map_init(&items, 32);
+  result = set_init(&items, 32);
   if (result != OK)
     goto done;
 
-  result = map_init(&paths, 8);
+  result = set_init(&paths, 8);
   if (result != OK)
     goto done;
 
@@ -57,9 +57,9 @@ result_t run_init(literals_t **list) {
 
     literal_t path = {entry_path, strlen(entry_path)};
 
-    if (map_has(&paths, path))
+    if (set_has(&paths, path))
       continue;
-    map_put(&paths, path, NULL);
+    set_add(&paths, path);
 
     log_debug("listing files in %s", path.buf);
     DIR *dir = opendir(path.buf);
@@ -72,8 +72,8 @@ result_t run_init(literals_t **list) {
     while ((entry = readdir(dir)) != NULL) {
       if (entry->d_name[0] != '.') {
         literal_t entry_key = {strdup(entry->d_name), strlen(entry->d_name)};
-        if (!map_has(&items, entry_key)) {
-          result = map_put(&items, entry_key, NULL);
+        if (!set_has(&items, entry_key)) {
+          result = set_add(&items, entry_key);
           if (result != OK)
             goto done;
         }
@@ -81,8 +81,8 @@ result_t run_init(literals_t **list) {
     }
   }
 
-  qsort(items.keys, items.cap, sizeof(literal_t), &cmp);
-  results.buf = (literal_t *)items.keys;
+  qsort(items.buf, items.cap, sizeof(literal_t), &cmp);
+  results.buf = (literal_t *)items.buf;
   results.len = items.len;
 
   *list = &results;

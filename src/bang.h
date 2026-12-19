@@ -1,6 +1,7 @@
 #pragma once
 
 #include "array.h"
-#include "hashmap.h"
+#include "config.h"
 
-void bang_init(const map_t bangs, literals_t **keys, literals_t** previews);
+void bang_init(const config_t *config, literals_t **keys,
+               literals_t **previews);

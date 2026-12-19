@@ -33,7 +33,7 @@ static size_t match(literal_t term, const char *input) {
 
 result_t fuz_find(literal_t term, literals_t *in, indices_t **out) {
   assert(term.len < TERM_MAX_LEN && "search term too long");
-  assert(in && "input list should be non-null");
+  assert(in && in->len && "input list should be non-null");
   assert(out && "output list reference should be non-null");
 
   // realloc does not really reallocate if size <= expected

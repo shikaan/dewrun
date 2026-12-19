@@ -5,48 +5,46 @@
 #include <stdlib.h>
 #include <string.h>
 
-static literals_t _keys = {0};
-static literals_t _previews = {0};
+static literals_t bangkeys = {0};
+static literals_t bangpreviews = {0};
 
 enum { BANG_PREVIEW_LENGTH = 40 };
 
-static int cmp(const void *a, const void *b) {
-  const string_t *s = (const string_t *)a;
-  const string_t *t = (const string_t *)b;
+void bang_init(const config_t *config, literals_t **keys,
+               literals_t **previews) {
+  if (config->bangs.len == 0) {
+    (*keys)->len = 0;
+    (*previews)->len = 0;
+    return;
+  }
+  
+  bangkeys.len = config->bangs.len;
+  bangkeys.buf = config->bangs.keys;
 
-  if (s->len == 0 || t->len == 0)
-    return (s->len == 0) - (t->len == 0);
+  bangpreviews.len = config->bangs.len;
+  bangpreviews.buf = realloc(bangpreviews.buf,
+                             sizeof(bangpreviews.buf[0]) * config->bangs.len);
+  if (!bangpreviews.buf)
+    return;
 
-  return strcmp(s->buf, t->buf);
-}
+  for (size_t i = 0; i < config->bangs.len; i++) {
+    literal_t value = config->bangs.vals[i];
+    bangpreviews.buf[i].buf = value.buf;
+    bangpreviews.buf[i].len = value.len;
 
-void bang_init(const map_t bangs, literals_t **keys, literals_t **previews) {
-  qsort(bangs.keys, bangs.cap, sizeof(string_t), &cmp);
-  _keys.buf = (literal_t *)bangs.keys;
-
-  _previews.buf = realloc(_previews.buf, sizeof(_previews.buf[0]) * bangs.len);
-  if (!_previews.buf) return;
-
-  for (size_t i = 0; i < bangs.len; i++) {
-    char *preview = strdup(bangs.vals[i]);
-    size_t len = strlen(preview);
-
-    if (len > BANG_PREVIEW_LENGTH) {
+    if (value.len > BANG_PREVIEW_LENGTH) {
+      char *preview = strdup(value.buf);
+      size_t len = BANG_PREVIEW_LENGTH;
       preview[BANG_PREVIEW_LENGTH - 4] = '.';
       preview[BANG_PREVIEW_LENGTH - 3] = '.';
       preview[BANG_PREVIEW_LENGTH - 2] = '.';
       preview[BANG_PREVIEW_LENGTH - 1] = 0;
-      len = BANG_PREVIEW_LENGTH;
+      bangpreviews.buf[i].buf = preview;
+      bangpreviews.buf[i].len = len;
     }
-
-    _previews.buf[_previews.len].buf = preview;
-    _previews.buf[_previews.len].len = len;
-    _previews.len++;
+    bangpreviews.len++;
   }
 
-  _keys.len = bangs.len;
-  _previews.len = bangs.len;
-
-  *keys = &_keys;
-  *previews = &_previews;
+  *keys = &bangkeys;
+  *previews = &bangpreviews;
 }
