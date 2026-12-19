@@ -7,12 +7,6 @@
     size_t len;                                                                \
   }
 
-#define List(Slice)                                                            \
-  struct {                                                                     \
-    Slice slice;                                                               \
-    size_t cap;                                                                \
-  }
-
 #define Buffer(Type, Len)                                                      \
   struct {                                                                     \
     Type buf[Len];                                                             \
