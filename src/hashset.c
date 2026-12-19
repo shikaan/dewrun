@@ -29,7 +29,7 @@ static inline result_t find(const set_t *self, literal_t key, size_t *result) {
     const literal_t probed_key = self->buf[probed_idx];
 
     if (probed_key.len == 0) {
-      return ERR_MAP_NOT_FOUND;
+      return ERR_SET_NOT_FOUND;
     }
 
     if (streql(probed_key, key)) {
@@ -38,14 +38,14 @@ static inline result_t find(const set_t *self, literal_t key, size_t *result) {
     }
   }
 
-  return ERR_MAP_NOT_FOUND;
+  return ERR_SET_NOT_FOUND;
 }
 
 static result_t grow(set_t *self) {
   const size_t new_cap = self->cap * 2;
   literal_t *new_buf = calloc(new_cap, sizeof(string_t));
   if (!new_buf) {
-    return ERR_MAP;
+    return ERR_SET;
   }
 
   for (size_t i = 0; i < self->cap; i++) {
@@ -73,7 +73,7 @@ result_t set_init(set_t *self, size_t size) {
 
   self->buf = calloc(size, sizeof(string_t));
   if (!self->buf) {
-    return ERR_MAP;
+    return ERR_SET;
   }
 
   self->cap = size;

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "color.h"
-#include "hashmap.h"
-#include <src/array.h>
+#include "array.h"
 #include <stddef.h>
 #include <stdint.h>
 

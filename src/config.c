@@ -170,16 +170,24 @@ void cfg_read(const char *path, config_t **cfg) {
       size_t sz = sizeof(literal_t) * (config.bangs.len + 1);
       config.bangs.keys = realloc(config.bangs.keys, sz);
       config.bangs.vals = realloc(config.bangs.vals, sz);
+
       if (!config.bangs.keys || !config.bangs.vals) {
-        log_error("cannot allocate memory", NULL);
-        return;
+        log_error("cannot allocate bangs buffer memory", NULL);
+        break;
       }
-      log_debug("vaaleu %s", value);
+
       config.bangs.keys[config.bangs.len].buf = strdup(key);
       config.bangs.keys[config.bangs.len].len = strlen(key);
 
       config.bangs.vals[config.bangs.len].buf = strdup(value);
       config.bangs.vals[config.bangs.len].len = strlen(value);
+
+      if (!config.bangs.keys[config.bangs.len].buf ||
+          !config.bangs.vals[config.bangs.len].buf) {
+        log_error("cannot allocate bangs buffer memory", NULL);
+        break;
+      }
+
       config.bangs.len++;
     }
   }
