@@ -15,3 +15,5 @@ static inline bool streql(literal_t a, literal_t b) {
 
   return true;
 }
+
+#define min(A, B) (A < B ? A : B)

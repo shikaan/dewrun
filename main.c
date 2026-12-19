@@ -1,17 +1,18 @@
 #include "src/array.h"
+#include "src/bang.h"
 #include "src/cli.h"
+#include "src/color.h"
 #include "src/config.h"
 #include "src/ctx.h"
 #include "src/fuzzy.h"
 #include "src/log.h"
 #include "src/result.h"
+#include "src/run.h"
 #include "src/shell.h"
 #include "src/spawn.h"
 #include "src/ui.h"
+#include "src/utils.h"
 #include <assert.h>
-#include <src/bang.h>
-#include <src/color.h>
-#include <src/run.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -38,6 +39,18 @@ static size_t cursor = 0;
 
 enum { MAX_FILTERED = 5 };
 
+// state machine
+//   BIN_SEARCH  -> [when ! is first char] -> BANG_SEARCH
+//   BANG_SEARCH -> [on enter] -> BANG_INPUT
+//                  [when ! is not first char] -> BIN_SEARCH
+//   BANG_INPUT  -> [on escape) BIN_SEARCH
+typedef enum {
+  MODE_BIN_SEARCH,
+  MODE_BANG_SEARCH,
+  MODE_BANG_INPUT,
+} ui_mode_t;
+static ui_mode_t mode = MODE_BIN_SEARCH;
+
 static inline bool isbang(void) { return (term.len > 0 && term.buf[0] == '!'); }
 
 static size_t utf8_cursor_retreat(const char *s, size_t i) {
@@ -60,10 +73,22 @@ static size_t utf8_cursor_advance(const char *s, size_t len, size_t i) {
   return i;
 }
 
-void find(void) {
-  if (isbang() && !IsEmpty(lists.bang)) {
+void handle_term_change(void) {
+  if (term.len == 0 || IsEmpty(lists.bang)) {
+    mode = MODE_BIN_SEARCH;
+  } else if (mode == MODE_BIN_SEARCH) {
+    if (term.buf[0] == '!') {
+      mode = MODE_BANG_SEARCH;
+    }
+  } else if (mode == MODE_BANG_SEARCH) {
+    if (term.buf[0] != '!') {
+      mode = MODE_BIN_SEARCH;
+    }
+  }
+
+  if (mode == MODE_BANG_SEARCH) {
     fuz_find(ToSliceN(literal_t, term, 1), lists.bang, &results);
-  } else {
+  } else if (mode == MODE_BIN_SEARCH) {
     fuz_find(ToSlice(literal_t, term), lists.bin, &results);
   }
 }
@@ -81,7 +106,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.buf[term.len] = 0;
       cursor += len;
 
-      find();
+      handle_term_change();
       selected_idx = 0;
       offset = 0;
       break;
@@ -96,7 +121,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.buf[term.len] = 0;
       cursor = prev;
 
-      find();
+      handle_term_change();
       selected_idx = 0;
       offset = 0;
       break;
@@ -110,7 +135,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       term.len -= next - cursor;
       term.buf[term.len] = 0;
 
-      find();
+      handle_term_change();
       selected_idx = 0;
       offset = 0;
       break;
@@ -213,35 +238,57 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   ui_txt_init(prevtxtopts, term.buf, &prevbounds);
 
   double resultw = inputw;
-  double resulth = inputh;
+  double resulth = inputh * 0.75;
   double resultx = inputx;
   double resultybase = inputy + inputh;
-  if (results) {
-    double padx = config->font.size;
-    double restxtx = resultx + padx;
-    size_t nresults = results->len < MAX_FILTERED ? results->len : MAX_FILTERED;
-    const bool bang = isbang();
-    for (size_t i = 0; i < nresults; i++) {
-      double resulty = resultybase + resulth * (double)i;
-      double restxty =
-          resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
+  double padx = config->font.size;
+  double restxtx = resultx + padx;
 
-      color_t background = i + offset == selected_idx ? config->color.selected
-                                                      : config->color.bar;
-      ui_rect(inputx, resulty, resultw, resulth, background);
-      restxtopts.color = color_opacity(config->color.text, 0x99);
-      size_t index = results->buf[i + offset];
-      literal_t item = (bang ? lists.bang : lists.bin)->buf[index];
-      ui_txt(restxtopts, restxtx, restxty, item.buf);
+  switch (mode) {
+  case MODE_BIN_SEARCH: {
+    if (results) {
+      for (size_t i = 0; i <  min(results->len, MAX_FILTERED); i++) {
+        double resulty = resultybase + resulth * (double)i;
+        double restxty =
+            resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
 
-      if (bang) {
+        color_t background = i + offset == selected_idx ? config->color.selected
+                                                        : config->color.bar;
+        ui_rect(inputx, resulty, resultw, resulth, background);
+        restxtopts.color = color_opacity(config->color.text, 0x99);
+        size_t index = results->buf[i + offset];
+        literal_t item = lists.bin->buf[index];
+        ui_txt(restxtopts, restxtx, restxty, item.buf);
+      }
+    }
+    break;
+  }
+  case MODE_BANG_SEARCH: {
+    if (results) {
+      for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
+        double resulty = resultybase + resulth * (double)i;
+        double restxty =
+            resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
+
+        color_t background = i + offset == selected_idx ? config->color.selected
+                                                        : config->color.bar;
+        ui_rect(inputx, resulty, resultw, resulth, background);
+        restxtopts.color = color_opacity(config->color.text, 0x99);
+        size_t index = results->buf[i + offset];
+        literal_t item = lists.bang->buf[index];
+        ui_txt(restxtopts, restxtx, restxty, item.buf);
         double prevtxty = resulty + resulth / 2 +
                           (prevbounds.ascent - prevbounds.descent) / 2;
-        log_debug("prev %s", lists.preview->buf[index].buf);
         ui_txt(prevtxtopts, inputx + inputw - padx, prevtxty,
                lists.preview->buf[index].buf);
       }
     }
+    break;
+  }
+  case MODE_BANG_INPUT:
+  default: {
+    // noop
+  }
   }
 
   restxtopts.align = UI_TXT_ALIGN_LEFT;
@@ -313,7 +360,7 @@ int main(int argc, char *const *argv) {
   bang_init(config, &lists.bang, &lists.preview);
 
   // Prime the list
-  find();
+  handle_term_change();
 
   return shl_run() == OK ? 0 : 1;
 }
