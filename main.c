@@ -159,24 +159,18 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
     case SHL_KEY_CANCEL:
       exit(0);
     case SHL_KEY_CONFIRM: {
-      if (results->len == 0)
+      if (!results->len)
         break;
       const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
-      if (spw_launch(command) == OK) {
-        exit(0);
-      }
-      // TODO: error handling
-      break;
+      int status = spw_launch(command) == OK ? 0 : 1;
+      exit(status);
     }
     case SHL_KEY_CONFIRM_SPECIAL: {
-      if (results->len == 0)
+      if (!results->len)
         break;
       const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
-      if (spw_launch_term(command) == OK) {
-        exit(0);
-      }
-      // TODO: error handling
-      break;
+      int status = spw_launch_term(command) == OK ? 0 : 1;
+      exit(status);
     }
     case SHL_KEY_UNKNOWN:
     default:
@@ -187,12 +181,10 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
   return true;
 }
 
-typedef struct {
+static struct {
   double inputx, inputy, inputw, inputh;
   double padx;
-} draw_ctx_t;
-
-static draw_ctx_t dctx;
+} drawctx;
 
 void draw_status(const char *line) {
   ui_txt_t opts = {
@@ -205,8 +197,8 @@ void draw_status(const char *line) {
   ui_txt_bounds_t bounds = {0};
 
   ui_txt_init(opts, line, &bounds);
-  ui_txt_commit(opts, dctx.inputx + dctx.inputw / 2,
-                dctx.inputy - bounds.height - (double)config->font.size / 2,
+  ui_txt_commit(opts, drawctx.inputx + drawctx.inputw / 2,
+                drawctx.inputy - bounds.height - (double)config->font.size / 2,
                 &bounds, line);
 }
 
@@ -218,10 +210,10 @@ void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
   opts.color = config->color.text;
   opts.weight = UI_TXT_WEIGHT_NORMAL;
 
-  double liw = dctx.inputw;
-  double lih = dctx.inputh * 0.75;
-  double lix = dctx.inputx;
-  double liy = (dctx.inputy + dctx.inputh) + lih * (double)i;
+  double liw = drawctx.inputw;
+  double lih = drawctx.inputh * 0.75;
+  double lix = drawctx.inputx;
+  double liy = (drawctx.inputy + drawctx.inputh) + lih * (double)i;
 
   ui_txt_bounds_t bounds = {0};
   ui_txt_init(opts, term.buf, &bounds);
@@ -231,7 +223,7 @@ void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
   ui_rect(lix, liy, liw, lih, background);
 
   if (ltxt && ltxt->len) {
-    double txtx = lix + dctx.padx;
+    double txtx = lix + drawctx.padx;
     double txty = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
     opts.color = color_opacity(config->color.text, 0x99);
     ui_txt(opts, txtx, txty, ltxt->buf);
@@ -244,7 +236,7 @@ void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
     opts.color = config->color.text;
     opts.weight = UI_TXT_WEIGHT_NORMAL;
     double y = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
-    ui_txt(opts, lix + liw - dctx.padx, y, rtxt->buf);
+    ui_txt(opts, lix + liw - drawctx.padx, y, rtxt->buf);
   }
 }
 
@@ -258,10 +250,10 @@ void draw_term(void) {
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
-  ui_txt_init(opts, " ", &bounds);
-  double x = dctx.inputx + dctx.padx;
-  double y =
-      dctx.inputy + dctx.inputh / 2 + (bounds.ascent - bounds.descent) / 2;
+  ui_txt_init(opts, "", &bounds);
+  double x = drawctx.inputx + drawctx.padx;
+  double y = drawctx.inputy + drawctx.inputh / 2 +
+             (bounds.ascent - bounds.descent) / 2;
 
   if (term.len) {
     ui_txt(opts, x, y, term.buf);
@@ -285,13 +277,13 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
 
   ui_start_frame(*ctx, config->color.overlay);
 
-  dctx.inputw = config->font.size * 40;
-  dctx.inputh = config->font.size * 4;
-  dctx.inputx = (double)w / 2 - dctx.inputw / 2;
-  dctx.inputy = (double)h / 3;
-  dctx.padx = config->font.size;
+  drawctx.inputw = config->font.size * 40;
+  drawctx.inputh = config->font.size * 4;
+  drawctx.inputx = (double)w / 2 - drawctx.inputw / 2;
+  drawctx.inputy = (double)h / 3;
+  drawctx.padx = config->font.size;
 
-  ui_rect(dctx.inputx, dctx.inputy, dctx.inputw, dctx.inputh,
+  ui_rect(drawctx.inputx, drawctx.inputy, drawctx.inputw, drawctx.inputh,
           config->color.bar);
 
   switch (mode) {
