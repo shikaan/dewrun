@@ -13,6 +13,7 @@
 #include "src/ui.h"
 #include "src/utils.h"
 #include <assert.h>
+// #include <freetype/freetype.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -186,128 +187,142 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
   return true;
 }
 
-void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
-  if (ctx_get(w, h, ctx) != OK)
-    return;
+typedef struct {
+  double inputx, inputy, inputw, inputh;
+  double padx;
+} draw_ctx_t;
 
-  ui_start_frame(*ctx, config->color.overlay);
+static draw_ctx_t dctx;
 
-  double inputw = config->font.size * 40;
-  double inputh = config->font.size * 4;
-  double inputx = (double)w / 2 - inputw / 2;
-  double inputy = (double)h / 3;
-
-  ui_txt_bounds_t bounds;
-  ui_txt_bounds_t prevbounds;
-
-  const char *status = "ENTER Run · SHIFT+ENTER Terminal · ESC Cancel";
-  ui_txt_t statusopts = {
+void draw_status(const char *line) {
+  ui_txt_t opts = {
       .font = fonts.status,
       .size = config->font.size,
       .align = UI_TXT_ALIGN_CENTER,
       .color = config->color.status,
       .weight = UI_TXT_WEIGHT_BOLD,
   };
+  ui_txt_bounds_t bounds = {0};
 
-  ui_txt_init(statusopts, status, &bounds);
-  ui_txt_commit(statusopts, inputx + inputw / 2,
-                inputy - bounds.height - (double)config->font.size / 2, &bounds,
-                status);
+  ui_txt_init(opts, line, &bounds);
+  ui_txt_commit(opts, dctx.inputx + dctx.inputw / 2,
+                dctx.inputy - bounds.height - (double)config->font.size / 2,
+                &bounds, line);
+}
 
-  ui_rect(inputx, inputy, inputw, inputh, config->color.bar);
+void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
+  ui_txt_t opts;
+  opts.font = fonts.text;
+  opts.size = config->font.size * 1.25;
+  opts.align = UI_TXT_ALIGN_LEFT;
+  opts.color = config->color.text;
+  opts.weight = UI_TXT_WEIGHT_NORMAL;
 
-  ui_txt_t restxtopts = {
-      .font = fonts.text,
-      .size = config->font.size * 1.25,
+  double liw = dctx.inputw;
+  double lih = dctx.inputh * 0.75;
+  double lix = dctx.inputx;
+  double liy = (dctx.inputy + dctx.inputh) + lih * (double)i;
+
+  ui_txt_bounds_t bounds = {0};
+  ui_txt_init(opts, term.buf, &bounds);
+
+  color_t background =
+      i + offset == selected_idx ? config->color.selected : config->color.bar;
+  ui_rect(lix, liy, liw, lih, background);
+
+  if (ltxt && ltxt->len) {
+    double txtx = lix + dctx.padx;
+    double txty = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
+    opts.color = color_opacity(config->color.text, 0x99);
+    ui_txt(opts, txtx, txty, ltxt->buf);
+  }
+
+  if (rtxt && rtxt->len) {
+    opts.font = fonts.status;
+    opts.size = config->font.size;
+    opts.align = UI_TXT_ALIGN_RIGHT;
+    opts.color = config->color.text;
+    opts.weight = UI_TXT_WEIGHT_NORMAL;
+    double y = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
+    ui_txt(opts, lix + liw - dctx.padx, y, rtxt->buf);
+  }
+}
+
+void draw_term(void) {
+  ui_txt_bounds_t bounds = {0};
+  ui_txt_t opts = {
       .align = UI_TXT_ALIGN_LEFT,
+      .font = fonts.text,
       .color = config->color.text,
+      .size = config->font.size * 1.25,
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
-  ui_txt_t prevtxtopts = {
-      .font = fonts.status,
-      .size = config->font.size,
-      .align = UI_TXT_ALIGN_RIGHT,
-      .color = config->color.text,
-      .weight = UI_TXT_WEIGHT_NORMAL,
-  };
+  ui_txt_init(opts, " ", &bounds);
+  double x = dctx.inputx + dctx.padx;
+  double y =
+      dctx.inputy + dctx.inputh / 2 + (bounds.ascent - bounds.descent) / 2;
 
-  ui_txt_init(restxtopts, term.buf, &bounds);
-  ui_txt_init(prevtxtopts, term.buf, &prevbounds);
-
-  double resultw = inputw;
-  double resulth = inputh * 0.75;
-  double resultx = inputx;
-  double resultybase = inputy + inputh;
-  double padx = config->font.size;
-  double restxtx = resultx + padx;
-
-  switch (mode) {
-  case MODE_BIN_SEARCH: {
-    if (results) {
-      for (size_t i = 0; i <  min(results->len, MAX_FILTERED); i++) {
-        double resulty = resultybase + resulth * (double)i;
-        double restxty =
-            resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
-
-        color_t background = i + offset == selected_idx ? config->color.selected
-                                                        : config->color.bar;
-        ui_rect(inputx, resulty, resultw, resulth, background);
-        restxtopts.color = color_opacity(config->color.text, 0x99);
-        size_t index = results->buf[i + offset];
-        literal_t item = lists.bin->buf[index];
-        ui_txt(restxtopts, restxtx, restxty, item.buf);
-      }
-    }
-    break;
-  }
-  case MODE_BANG_SEARCH: {
-    if (results) {
-      for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
-        double resulty = resultybase + resulth * (double)i;
-        double restxty =
-            resulty + resulth / 2 + (bounds.ascent - bounds.descent) / 2;
-
-        color_t background = i + offset == selected_idx ? config->color.selected
-                                                        : config->color.bar;
-        ui_rect(inputx, resulty, resultw, resulth, background);
-        restxtopts.color = color_opacity(config->color.text, 0x99);
-        size_t index = results->buf[i + offset];
-        literal_t item = lists.bang->buf[index];
-        ui_txt(restxtopts, restxtx, restxty, item.buf);
-        double prevtxty = resulty + resulth / 2 +
-                          (prevbounds.ascent - prevbounds.descent) / 2;
-        ui_txt(prevtxtopts, inputx + inputw - padx, prevtxty,
-               lists.preview->buf[index].buf);
-      }
-    }
-    break;
-  }
-  case MODE_BANG_INPUT:
-  default: {
-    // noop
-  }
-  }
-
-  restxtopts.align = UI_TXT_ALIGN_LEFT;
-  restxtopts.font = fonts.text;
-  restxtopts.color = config->color.text;
-  ui_txt_init(restxtopts, term.buf, &bounds);
-  double txtx = inputx + config->font.size;
-  double txty = inputy + inputh / 2 + (bounds.ascent - bounds.descent) / 2;
   if (term.len) {
-    ui_txt_commit(restxtopts, txtx, txty, &bounds, term.buf);
+    ui_txt(opts, x, y, term.buf);
   }
 
   char backup = term.buf[cursor];
   term.buf[cursor] = 0;
-  ui_txt_init(restxtopts, term.buf, &bounds);
-  double cursorx = txtx + bounds.x_advance;
+  ui_txt_init(opts, term.buf, &bounds);
+
+  double cursorx = x + bounds.x_advance;
   double cursorh = bounds.ascent + bounds.descent;
   double cursorw = 2;
-  double cursory = txty - bounds.ascent;
+  double cursory = y - bounds.ascent;
   ui_rect(cursorx, cursory, cursorw, cursorh, config->color.text);
   term.buf[cursor] = backup;
+}
+
+void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
+  if (ctx_get(w, h, ctx) != OK)
+    return;
+
+  ui_start_frame(*ctx, config->color.overlay);
+
+  dctx.inputw = config->font.size * 40;
+  dctx.inputh = config->font.size * 4;
+  dctx.inputx = (double)w / 2 - dctx.inputw / 2;
+  dctx.inputy = (double)h / 3;
+  dctx.padx = config->font.size;
+
+  ui_rect(dctx.inputx, dctx.inputy, dctx.inputw, dctx.inputh,
+          config->color.bar);
+
+  switch (mode) {
+  case MODE_BIN_SEARCH: {
+    draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
+    for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
+      size_t index = results->buf[i + offset];
+      literal_t bin = lists.bin->buf[index];
+      draw_li(i, &bin, NULL);
+    }
+    break;
+  }
+  case MODE_BANG_SEARCH: {
+    draw_status("ENTER Select · ESC Cancel");
+    for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
+      size_t index = results->buf[i + offset];
+      literal_t bang = lists.bang->buf[index];
+      literal_t preview = lists.preview->buf[index];
+      draw_li(i, &bang, &preview);
+    }
+    break;
+  }
+  case MODE_BANG_INPUT: {
+    draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
+    break;
+  }
+  default:
+    assert(false && "unreacheable");
+  }
+
+  draw_term();
 }
 
 bool handle_pointer(shl_ptr_event_t evt, shl_ptr_btn_t btn, double x,
