@@ -107,10 +107,10 @@ install:
 		install -Dm644 dewrun.1.roff ${MANDIR}/dewrun.1; \
 		echo "  Man        : ${MANDIR}/dewrun.1"; \
 	fi
-	@install -Dm644 completions/dewrun.bash ${BASHDIR}/dewrun
-	@install -Dm644 completions/dewrun.zsh ${ZSHDIR}/_dewrun
-	@install -Dm644 completions/dewrun.fish ${FISHDIR}/dewrun.fish
-	@echo "  Completions: ${BASHDIR}, ${ZSHDIR}, ${FISHDIR}"
+	@# install -Dm644 completions/dewrun.bash ${BASHDIR}/dewrun
+	@# install -Dm644 completions/dewrun.zsh ${ZSHDIR}/_dewrun
+	@# install -Dm644 completions/dewrun.fish ${FISHDIR}/dewrun.fish
+	@# echo "  Completions: ${BASHDIR}, ${ZSHDIR}, ${FISHDIR}"
 	@echo "Installing dewrun... DONE"
 
 ### docs - generate the manpage from the scdoc template
