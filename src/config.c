@@ -176,11 +176,25 @@ void cfg_read(const char *path, config_t **cfg) {
         break;
       }
 
+      size_t keylen = strlen(key);
+      if (keylen > BANG_KEY_MAX_LEN) {
+        log_warn("key %s longer than max (%d), skipping", key,
+                 BANG_KEY_MAX_LEN);
+        break;
+      }
+
+      size_t vallen = strlen(value);
+      if (vallen > BANG_VAL_MAX_LEN) {
+        log_warn("value %s longer than max (%d), skipping", value,
+                 BANG_VAL_MAX_LEN);
+        break;
+      }
+
       config.bangs.keys[config.bangs.len].buf = strdup(key);
-      config.bangs.keys[config.bangs.len].len = strlen(key);
+      config.bangs.keys[config.bangs.len].len = keylen;
 
       config.bangs.vals[config.bangs.len].buf = strdup(value);
-      config.bangs.vals[config.bangs.len].len = strlen(value);
+      config.bangs.vals[config.bangs.len].len = vallen;
 
       if (!config.bangs.keys[config.bangs.len].buf ||
           !config.bangs.vals[config.bangs.len].buf) {

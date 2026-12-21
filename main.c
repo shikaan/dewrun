@@ -38,6 +38,8 @@ static size_t offset = 0;
 static config_t *config = NULL;
 static size_t cursor = 0;
 
+static size_t selected_bang_idx = 0;
+
 enum { MAX_FILTERED = 5 };
 
 // state machine
@@ -90,6 +92,24 @@ void handle_term_change(void) {
   } else if (mode == MODE_BIN_SEARCH) {
     fuz_find(ToSlice(literal_t, term), lists.bin, &results);
   }
+}
+
+const char *get_command(void) {
+  switch (mode) {
+  case MODE_BIN_SEARCH: {
+    return lists.bin->buf[results->buf[selected_idx]].buf;
+  }
+  case MODE_BANG_INPUT: {
+    static char command[2048];
+    const char *tpl = config->bangs.vals[selected_bang_idx].buf;
+    snprintf(command, sizeof(command), tpl, term.buf);
+    return command;
+  }
+  case MODE_BANG_SEARCH:
+  default:
+    assert(false && "unreacheable");
+  }
+  return NULL;
 }
 
 bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
@@ -161,14 +181,23 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
     case SHL_KEY_CONFIRM: {
       if (!results->len)
         break;
-      const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
+
+      if (mode == MODE_BANG_SEARCH) {
+        selected_bang_idx = results->buf[selected_idx];
+        mode = MODE_BANG_INPUT;
+        term.len = 0;
+        cursor = 0;
+        break;
+      }
+
+      const char *command = get_command();
       int status = spw_launch(command) == OK ? 0 : 1;
       exit(status);
     }
     case SHL_KEY_CONFIRM_SPECIAL: {
       if (!results->len)
         break;
-      const char *command = lists.bin->buf[results->buf[selected_idx]].buf;
+      const char *command = get_command();
       int status = spw_launch_term(command) == OK ? 0 : 1;
       exit(status);
     }
@@ -184,7 +213,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
 static struct {
   double inputx, inputy, inputw, inputh;
   double padx;
-} drawctx;
+  double chipw;
+} drawctx = {0};
 
 void draw_status(const char *line) {
   ui_txt_t opts = {
@@ -251,7 +281,7 @@ void draw_term(void) {
   };
 
   ui_txt_init(opts, "", &bounds);
-  double x = drawctx.inputx + drawctx.padx;
+  double x = drawctx.inputx + drawctx.padx + drawctx.chipw;
   double y = drawctx.inputy + drawctx.inputh / 2 +
              (bounds.ascent - bounds.descent) / 2;
 
@@ -271,6 +301,32 @@ void draw_term(void) {
   term.buf[cursor] = backup;
 }
 
+void draw_chip(void) {
+  assert(mode == MODE_BANG_INPUT && "chip can only be drawn in input mode");
+  const char *bang = lists.bang->buf[selected_bang_idx].buf;
+
+  ui_txt_t opts = {
+      .align = UI_TXT_ALIGN_LEFT,
+      .color = config->color.text,
+      .font = fonts.status,
+      .size = config->font.size,
+      .weight = UI_TXT_WEIGHT_BOLD,
+  };
+
+  ui_txt_bounds_t bounds;
+  ui_txt_init(opts, bang, &bounds);
+
+  drawctx.chipw = bounds.width + 2 * drawctx.padx;
+
+  color_t bg = color_opacity(config->color.selected, 0x99);
+  ui_rect(drawctx.inputx, drawctx.inputy, drawctx.chipw, drawctx.inputh, bg);
+
+  ui_txt(opts, drawctx.inputx + drawctx.padx,
+         drawctx.inputy + drawctx.inputh / 2 +
+             (bounds.ascent - bounds.descent) / 2,
+         bang);
+}
+
 void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   if (ctx_get(w, h, ctx) != OK)
     return;
@@ -282,6 +338,7 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   drawctx.inputx = (double)w / 2 - drawctx.inputw / 2;
   drawctx.inputy = (double)h / 3;
   drawctx.padx = config->font.size;
+  drawctx.chipw = 0;
 
   ui_rect(drawctx.inputx, drawctx.inputy, drawctx.inputw, drawctx.inputh,
           config->color.bar);
@@ -308,6 +365,7 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   }
   case MODE_BANG_INPUT: {
     draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
+    draw_chip();
     break;
   }
   default:

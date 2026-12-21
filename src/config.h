@@ -5,6 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum {
+  BANG_KEY_MAX_LEN = 16,
+  BANG_VAL_MAX_LEN = 512,
+};
+
 typedef struct {
   struct {
     const char *text;
