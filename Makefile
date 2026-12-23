@@ -136,11 +136,17 @@ help:
 
 ### clean - remove build artifacts
 clean:
-	rm -f main *.o src/*.o protocols/*.c protocols/*.h
+	rm -f main *.o src/*.o protocols/*.c protocols/*.h src/parser
 
 ### watch - watch source folder and rebuild
 watch: clean
 	@while inotifywait -r -e modify .; do make BUILD_TYPE=debug; done
+
+### test - run unit tests
+test: CFLAGS += $(COMMON_CFLAGS) $(DEBUG_CFLAGS) $(DISTRO_CFLAGS) -DTEST=1
+test: LDFLAGS += $(SANITIZERS)
+test: clean src/parser
+	src/parser
 
 # ---------------------
 
