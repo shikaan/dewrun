@@ -34,6 +34,7 @@ result_t run_init(literals_t **list) {
   char *pathstr = strdup(path_env);
   set_t items = {0};
   set_t paths = {0};
+  DIR *dir = NULL;
 
   result = set_init(&items, 32);
   if (result != OK)
@@ -62,7 +63,7 @@ result_t run_init(literals_t **list) {
     set_add(&paths, path);
 
     log_debug("listing files in %s", path.buf);
-    DIR *dir = opendir(path.buf);
+    dir = opendir(path.buf);
     if (!dir) {
       log_warn("cannot open path %s: %s; skipping", path.buf, strerror(errno));
       continue;
@@ -79,6 +80,8 @@ result_t run_init(literals_t **list) {
         }
       }
     }
+    closedir(dir);
+    dir = NULL;
   }
 
   qsort(items.buf, items.cap, sizeof(literal_t), &cmp);
@@ -87,6 +90,8 @@ result_t run_init(literals_t **list) {
 
   *list = &results;
 done:
+  if (dir)
+    closedir(dir);
   free(pathstr);
   return result;
 }
