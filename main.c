@@ -13,7 +13,6 @@
 #include "src/ui.h"
 #include "src/utils.h"
 #include <assert.h>
-// #include <freetype/freetype.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -94,24 +93,6 @@ void handle_term_change(void) {
   }
 }
 
-const char *get_command(void) {
-  switch (mode) {
-  case MODE_BIN_SEARCH: {
-    return lists.bin->buf[results->buf[selected_idx]].buf;
-  }
-  case MODE_BANG_INPUT: {
-    static char command[2048];
-    const char *tpl = config->bangs.vals[selected_bang_idx].buf;
-    snprintf(command, sizeof(command), tpl, term.buf);
-    return command;
-  }
-  case MODE_BANG_SEARCH:
-  default:
-    assert(false && "unreacheable");
-  }
-  return NULL;
-}
-
 bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
   if (evt == SHL_KBD_EVENT_KEYDOWN) {
     switch (key) {
@@ -190,15 +171,37 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
         break;
       }
 
-      const char *command = get_command();
-      int status = spw_launch(command) == OK ? 0 : 1;
+      literal_t tpl = {0};
+      literal_t args = {0};
+      if (mode == MODE_BIN_SEARCH) {
+        tpl = lists.bin->buf[results->buf[selected_idx]];
+      } else {
+        tpl = config->bangs.vals[selected_bang_idx];
+        args.buf = term.buf;
+        args.len = term.len;
+      }
+
+      log_debug("tpl: %s", tpl.buf);
+      log_debug("args: %s", args.buf);
+
+      int status = spw_launch(tpl, args) == OK ? 0 : 1;
       exit(status);
     }
     case SHL_KEY_CONFIRM_SPECIAL: {
       if (!results->len)
         break;
-      const char *command = get_command();
-      int status = spw_launch_term(command) == OK ? 0 : 1;
+
+      literal_t tpl = {0};
+      literal_t args = {0};
+      if (mode == MODE_BIN_SEARCH) {
+        tpl = lists.bin->buf[results->buf[selected_idx]];
+      } else {
+        tpl = config->bangs.vals[selected_bang_idx];
+        args.buf = term.buf;
+        args.len = term.len;
+      }
+
+      int status = spw_termlaunch(tpl, args) == OK ? 0 : 1;
       exit(status);
     }
     case SHL_KEY_UNKNOWN:

@@ -10,6 +10,7 @@ protocols/*.h
 
 .nvim.lua
 compile_commands.json
+.vimspector.json
 .cache
 
 .todo

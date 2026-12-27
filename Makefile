@@ -94,6 +94,13 @@ FISHDIR := $(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d
 ### all - build the binary and generate the manpage (default)
 all: main docs
 
+### test - run unit tests
+test: CFLAGS = $(COMMON_CFLAGS) $(DEBUG_CFLAGS) -DTEST=1
+test: LDFLAGS = $(SANITIZERS)
+src/spawn: src/log.o
+test: clean src/spawn
+	@src/spawn
+
 ### install - install the executable, the manpage and the completions
 install:
 	@if [ ! -f main ]; then \
@@ -136,17 +143,15 @@ help:
 
 ### clean - remove build artifacts
 clean:
-	rm -f main *.o src/*.o protocols/*.c protocols/*.h src/parser
+	rm -f main *.o src/*.o protocols/*.c protocols/*.h src/spawn
 
 ### watch - watch source folder and rebuild
 watch: clean
 	@while inotifywait -r -e modify .; do make BUILD_TYPE=debug; done
 
-### test - run unit tests
-test: CFLAGS += $(COMMON_CFLAGS) $(DEBUG_CFLAGS) $(DISTRO_CFLAGS) -DTEST=1
-test: LDFLAGS += $(SANITIZERS)
-test: clean src/parser
-	src/parser
+### watch-test - watch source folder and run tests
+watch-test: clean
+	@while inotifywait -r -e modify .; do make test; done
 
 # ---------------------
 
@@ -192,4 +197,3 @@ main: main.o protocols/wlr-layer-shell-unstable-v1.o \
 	src/ui.o src/cli.o src/config.o src/fuzzy.o src/spawn.o src/bang.o src/run.o \
 	src/hashset.o
 	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
-

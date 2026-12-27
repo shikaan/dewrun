@@ -14,6 +14,7 @@
 #define CONFIG_VALUE_SEPARATOR '='
 #define CONFIG_NAMESPACE_SEPARATOR '.'
 #define CONFIG_COMMENT '#'
+#define CONFIG_BANG_MAX_LENGTH 1024
 
 #define CONFIG_NAMESPACE_FONT "font"
 #define CONFIG_FONT_FAMILY "family"
@@ -34,6 +35,18 @@
 #endif
 
 static config_t config = {0};
+
+static bool is_valid_template(const char *tpl) {
+  for (size_t i = 0; tpl[i] != 0 && i < CONFIG_BANG_MAX_LENGTH; i++) {
+    if (tpl[i] == '%') {
+      // only accept %% and %s as sequences
+      if (tpl[i + 1] != '%' && tpl[i + 1] != 's')
+        return false;
+      i++;
+    }
+  }
+  return true;
+}
 
 static bool file_exists(const char *path) {
   return path && access(path, R_OK) != -1;
@@ -173,6 +186,11 @@ void cfg_read(const char *path, config_t **cfg) {
 
       if (!config.bangs.keys || !config.bangs.vals) {
         log_error("cannot allocate bangs buffer memory", NULL);
+        break;
+      }
+
+      if (!is_valid_template(value)) {
+        log_warn("invalid sequences in bang value, skipping", NULL);
         break;
       }
 

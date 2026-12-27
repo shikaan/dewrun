@@ -17,6 +17,7 @@ typedef enum {
 
   ERR_SPW,
   ERR_SPW_PIPE,
+  ERR_SPW_OUT_OF_BOUND,
   ERR_SPW_EXEC,
 
   ERR_TMR,
