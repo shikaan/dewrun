@@ -1,7 +1,7 @@
 #pragma once
 
-#include "color.h"
 #include "array.h"
+#include "color.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -10,10 +10,12 @@ enum {
   BANG_VAL_MAX_LEN = 512,
 };
 
+typedef Buffer(char, 256) font_name_t;
+
 typedef struct {
   struct {
-    const char *text;
-    const char *status;
+    font_name_t text;
+    font_name_t status;
     uint32_t size;
   } font;
   struct {
@@ -25,12 +27,13 @@ typedef struct {
     color_t bar;
   } color;
   struct {
-    literal_t *keys;
-    literal_t *vals;
-    size_t len;
+    string_t *keys;
+    string_t *vals;
+    uint32_t len;
   } bangs;
 } config_t;
 
 char *cfg_path(void);
-void cfg_read(const char *path, config_t **cfg);
+void cfg_frompath(config_t *cfg, const char *path);
+void cfg_deinit(config_t *cfg);
 void cfg_debug(void);

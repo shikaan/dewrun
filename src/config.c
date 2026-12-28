@@ -17,7 +17,8 @@
 #define CONFIG_BANG_MAX_LENGTH 1024
 
 #define CONFIG_NAMESPACE_FONT "font"
-#define CONFIG_FONT_FAMILY "family"
+#define CONFIG_FONT_TEXT "text"
+#define CONFIG_FONT_STATUS "status"
 #define CONFIG_FONT_SIZE "size"
 
 #define CONFIG_NAMESPACE_COLOR "color"
@@ -34,7 +35,8 @@
 #define SYSCONFDIR "/etc"
 #endif
 
-static config_t config = {0};
+const char *DEFAULT_FONT_TEXT = "sans-serif";
+const char *DEFAULT_FONT_STATUS = "monospace";
 
 static bool is_valid_template(const char *tpl) {
   for (size_t i = 0; tpl[i] != 0 && i < CONFIG_BANG_MAX_LENGTH; i++) {
@@ -57,21 +59,27 @@ static inline bool streql(const char *a, const char *b) {
   return a[0] == b[0] && strcmp(a, b) == 0;
 }
 
-static void init(void) {
-  config.font.text = "sans-serif";
-  config.font.status = "monospace";
-  config.font.size = 16;
+static inline void bufwrite(font_name_t *self, const char *val) {
+  self->len = (uint32_t)snprintf(self->buf, sizeof(self->buf), "%s", val);
+}
 
-  config.color.overlay = 0x00000066;
-  config.color.text = 0xeaeaeaff;
-  config.color.bar = 0x000000ff;
-  config.color.status = 0xc4c8c6ff;
-  config.color.selected = 0x82a2beff;
-  config.color.error = 0xff6b6bff;
+static inline void cfg_init(config_t *self) {
+  assert(self && "self must be defined");
 
-  config.bangs.keys = NULL;
-  config.bangs.vals = NULL;
-  config.bangs.len = 0;
+  bufwrite(&self->font.text, DEFAULT_FONT_TEXT);
+  bufwrite(&self->font.text, DEFAULT_FONT_STATUS);
+  self->font.size = 16;
+
+  self->color.overlay = 0x00000066;
+  self->color.text = 0xeaeaeaff;
+  self->color.bar = 0x000000ff;
+  self->color.status = 0xc4c8c6ff;
+  self->color.selected = 0x82a2beff;
+  self->color.error = 0xff6b6bff;
+
+  self->bangs.keys = NULL;
+  self->bangs.vals = NULL;
+  self->bangs.len = 0;
 }
 
 char *cfg_path(void) {
@@ -87,9 +95,8 @@ char *cfg_path(void) {
     if (wordexp(config_paths[i], &p, 0) == 0) {
       path = strdup(p.we_wordv[0]);
       wordfree(&p);
-      if (file_exists(path)) {
+      if (file_exists(path))
         return path;
-      }
       free(path);
     }
   }
@@ -97,11 +104,21 @@ char *cfg_path(void) {
   return NULL;
 }
 
-void cfg_read(const char *path, config_t **cfg) {
-#define readstr(Prop, Value)                                                   \
-  if (streql(key, Value)) {                                                    \
-    (Prop) = strdup(value);                                                    \
-    continue;                                                                  \
+void cfg_frompath(config_t *self, const char *path) {
+#define readstr(Buf, Key, Default)                                             \
+  if (streql(key, Key)) {                                                      \
+    int n = snprintf((Buf).buf, sizeof((Buf).buf), "%s", value);               \
+                                                                               \
+    if (n < 0) {                                                               \
+      log_warn("invalid font name %s, skipping", value);                       \
+      continue;                                                                \
+    } else if (n >= sizeof((Buf).buf)) {                                       \
+      log_warn("font name too long %s, skipping", value);                      \
+      bufwrite(&(Buf), Default);                                               \
+      continue;                                                                \
+    }                                                                          \
+                                                                               \
+    (Buf).len = (uint32_t)n;                                                   \
   }
 #define readcol(Prop, Value)                                                   \
   if (streql(key, Value)) {                                                    \
@@ -109,8 +126,7 @@ void cfg_read(const char *path, config_t **cfg) {
     continue;                                                                  \
   }
 
-  init();
-  *cfg = &config;
+  cfg_init(self);
 
   if (!path) {
     log_info("no configuration file, using defaults", NULL);
@@ -160,67 +176,71 @@ void cfg_read(const char *path, config_t **cfg) {
     char *namespace = line;
 
     if (streql(namespace, CONFIG_NAMESPACE_FONT)) {
-      readstr(config.font.text, CONFIG_FONT_FAMILY);
+      readstr(self->font.text, CONFIG_FONT_TEXT, DEFAULT_FONT_TEXT);
+      readstr(self->font.status, CONFIG_FONT_STATUS, DEFAULT_FONT_STATUS);
 
       if (streql(key, CONFIG_FONT_SIZE)) {
         // FIXME: this feels unsafe
-        config.font.size = (uint32_t)atol(value);
+        self->font.size = (uint32_t)atol(value);
         continue;
       }
     }
 
     if (streql(namespace, CONFIG_NAMESPACE_COLOR)) {
-      readcol(config.color.overlay, CONFIG_COLOR_OVERLAY);
-      readcol(config.color.text, CONFIG_COLOR_TEXT);
-      readcol(config.color.error, CONFIG_COLOR_ERROR);
-      readcol(config.color.selected, CONFIG_COLOR_SELECTED);
-      readcol(config.color.status, CONFIG_COLOR_STATUS);
-      readcol(config.color.bar, CONFIG_COLOR_BAR);
+      readcol(self->color.overlay, CONFIG_COLOR_OVERLAY);
+      readcol(self->color.text, CONFIG_COLOR_TEXT);
+      readcol(self->color.error, CONFIG_COLOR_ERROR);
+      readcol(self->color.selected, CONFIG_COLOR_SELECTED);
+      readcol(self->color.status, CONFIG_COLOR_STATUS);
+      readcol(self->color.bar, CONFIG_COLOR_BAR);
       continue;
     }
 
     if (streql(namespace, CONFIG_NAMESPACE_BANG)) {
-      size_t sz = sizeof(literal_t) * (config.bangs.len + 1);
-      config.bangs.keys = realloc(config.bangs.keys, sz);
-      config.bangs.vals = realloc(config.bangs.vals, sz);
-
-      if (!config.bangs.keys || !config.bangs.vals) {
-        log_error("cannot allocate bangs buffer memory", NULL);
-        break;
-      }
-
       if (!is_valid_template(value)) {
         log_warn("invalid sequences in bang value, skipping", NULL);
-        break;
+        continue;
       }
 
       size_t keylen = strlen(key);
       if (keylen > BANG_KEY_MAX_LEN) {
         log_warn("key %s longer than max (%d), skipping", key,
                  BANG_KEY_MAX_LEN);
-        break;
+        continue;
       }
 
       size_t vallen = strlen(value);
       if (vallen > BANG_VAL_MAX_LEN) {
         log_warn("value %s longer than max (%d), skipping", value,
                  BANG_VAL_MAX_LEN);
-        break;
+        continue;
       }
 
-      config.bangs.keys[config.bangs.len].buf = strdup(key);
-      config.bangs.keys[config.bangs.len].len = keylen;
+      size_t sz = sizeof(string_t) * (self->bangs.len + 1);
+      string_t *keys = realloc(self->bangs.keys, sz);
+      string_t *vals = realloc(self->bangs.vals, sz);
 
-      config.bangs.vals[config.bangs.len].buf = strdup(value);
-      config.bangs.vals[config.bangs.len].len = vallen;
-
-      if (!config.bangs.keys[config.bangs.len].buf ||
-          !config.bangs.vals[config.bangs.len].buf) {
+      if (!keys || !vals) {
         log_error("cannot allocate bangs buffer memory", NULL);
-        break;
+        continue;
       }
 
-      config.bangs.len++;
+      self->bangs.keys = keys;
+      self->bangs.vals = vals;
+
+      self->bangs.keys[self->bangs.len].buf = strdup(key);
+      self->bangs.keys[self->bangs.len].len = keylen;
+
+      self->bangs.vals[self->bangs.len].buf = strdup(value);
+      self->bangs.vals[self->bangs.len].len = vallen;
+
+      if (!self->bangs.keys[self->bangs.len].buf ||
+          !self->bangs.vals[self->bangs.len].buf) {
+        log_error("cannot allocate bangs buffer memory", NULL);
+        continue;
+      }
+
+      self->bangs.len++;
     }
   }
 
@@ -228,6 +248,20 @@ void cfg_read(const char *path, config_t **cfg) {
   fclose(config_file);
 #undef readcol
 #undef readstr
+}
+
+void cfg_deinit(config_t *self) {
+  if (!self)
+    return;
+
+  for (uint32_t i = 0; i < self->bangs.len; i++) {
+    free(self->bangs.keys[i]);
+    self->bangs.keys[i] = NULL;
+    free(self->bangs.vals[i]);
+    self->bangs.vals[i] = NULL;
+  }
+
+  free(self);
 }
 
 void cfg_debug(void) {

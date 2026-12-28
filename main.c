@@ -30,11 +30,12 @@ static struct {
   literals_t *preview;
 } lists = {0};
 
+static config_t config = {0};
+
 static indices_t *results = NULL;
 static Buffer(char, 1024) term = {0};
 static size_t selected_idx = 0;
 static size_t offset = 0;
-static config_t *config = NULL;
 static size_t cursor = 0;
 
 static size_t selected_bang_idx = 0;
@@ -176,7 +177,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (mode == MODE_BIN_SEARCH) {
         tpl = lists.bin->buf[results->buf[selected_idx]];
       } else {
-        tpl = config->bangs.vals[selected_bang_idx];
+        tpl = config.bangs.vals[selected_bang_idx];
         args.buf = term.buf;
         args.len = term.len;
       }
@@ -196,7 +197,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (mode == MODE_BIN_SEARCH) {
         tpl = lists.bin->buf[results->buf[selected_idx]];
       } else {
-        tpl = config->bangs.vals[selected_bang_idx];
+        tpl = config.bangs.vals[selected_bang_idx];
         args.buf = term.buf;
         args.len = term.len;
       }
@@ -222,25 +223,25 @@ static struct {
 void draw_status(const char *line) {
   ui_txt_t opts = {
       .font = fonts.status,
-      .size = config->font.size,
+      .size = config.font.size,
       .align = UI_TXT_ALIGN_CENTER,
-      .color = config->color.status,
+      .color = config.color.status,
       .weight = UI_TXT_WEIGHT_BOLD,
   };
   ui_txt_bounds_t bounds = {0};
 
   ui_txt_init(opts, line, &bounds);
   ui_txt_commit(opts, drawctx.inputx + drawctx.inputw / 2,
-                drawctx.inputy - bounds.height - (double)config->font.size / 2,
+                drawctx.inputy - bounds.height - (double)config.font.size / 2,
                 &bounds, line);
 }
 
 void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
   ui_txt_t opts;
   opts.font = fonts.text;
-  opts.size = config->font.size * 1.25;
+  opts.size = config.font.size * 1.25;
   opts.align = UI_TXT_ALIGN_LEFT;
-  opts.color = config->color.text;
+  opts.color = config.color.text;
   opts.weight = UI_TXT_WEIGHT_NORMAL;
 
   double liw = drawctx.inputw;
@@ -252,21 +253,21 @@ void draw_li(size_t i, literal_t *ltxt, literal_t *rtxt) {
   ui_txt_init(opts, term.buf, &bounds);
 
   color_t background =
-      i + offset == selected_idx ? config->color.selected : config->color.bar;
+      i + offset == selected_idx ? config.color.selected : config.color.bar;
   ui_rect(lix, liy, liw, lih, background);
 
   if (ltxt && ltxt->len) {
     double txtx = lix + drawctx.padx;
     double txty = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
-    opts.color = color_opacity(config->color.text, 0x99);
+    opts.color = color_opacity(config.color.text, 0x99);
     ui_txt(opts, txtx, txty, ltxt->buf);
   }
 
   if (rtxt && rtxt->len) {
     opts.font = fonts.status;
-    opts.size = config->font.size;
+    opts.size = config.font.size;
     opts.align = UI_TXT_ALIGN_RIGHT;
-    opts.color = config->color.text;
+    opts.color = config.color.text;
     opts.weight = UI_TXT_WEIGHT_NORMAL;
     double y = liy + lih / 2 + (bounds.ascent - bounds.descent) / 2;
     ui_txt(opts, lix + liw - drawctx.padx, y, rtxt->buf);
@@ -278,8 +279,8 @@ void draw_term(void) {
   ui_txt_t opts = {
       .align = UI_TXT_ALIGN_LEFT,
       .font = fonts.text,
-      .color = config->color.text,
-      .size = config->font.size * 1.25,
+      .color = config.color.text,
+      .size = config.font.size * 1.25,
       .weight = UI_TXT_WEIGHT_NORMAL,
   };
 
@@ -300,7 +301,7 @@ void draw_term(void) {
   double cursorh = bounds.ascent + bounds.descent;
   double cursorw = 2;
   double cursory = y - bounds.ascent;
-  ui_rect(cursorx, cursory, cursorw, cursorh, config->color.text);
+  ui_rect(cursorx, cursory, cursorw, cursorh, config.color.text);
   term.buf[cursor] = backup;
 }
 
@@ -310,9 +311,9 @@ void draw_chip(void) {
 
   ui_txt_t opts = {
       .align = UI_TXT_ALIGN_LEFT,
-      .color = config->color.text,
+      .color = config.color.text,
       .font = fonts.status,
-      .size = config->font.size,
+      .size = config.font.size,
       .weight = UI_TXT_WEIGHT_BOLD,
   };
 
@@ -321,7 +322,7 @@ void draw_chip(void) {
 
   drawctx.chipw = bounds.width + 2 * drawctx.padx;
 
-  color_t bg = color_opacity(config->color.selected, 0x99);
+  color_t bg = color_opacity(config.color.selected, 0x99);
   ui_rect(drawctx.inputx, drawctx.inputy, drawctx.chipw, drawctx.inputh, bg);
 
   ui_txt(opts, drawctx.inputx + drawctx.padx,
@@ -334,17 +335,17 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   if (ctx_get(w, h, ctx) != OK)
     return;
 
-  ui_start_frame(*ctx, config->color.overlay);
+  ui_start_frame(*ctx, config.color.overlay);
 
-  drawctx.inputw = config->font.size * 40;
-  drawctx.inputh = config->font.size * 4;
+  drawctx.inputw = config.font.size * 40;
+  drawctx.inputh = config.font.size * 4;
   drawctx.inputx = (double)w / 2 - drawctx.inputw / 2;
   drawctx.inputy = (double)h / 3;
-  drawctx.padx = config->font.size;
+  drawctx.padx = config.font.size;
   drawctx.chipw = 0;
 
   ui_rect(drawctx.inputx, drawctx.inputy, drawctx.inputw, drawctx.inputh,
-          config->color.bar);
+          config.color.bar);
 
   switch (mode) {
   case MODE_BIN_SEARCH: {
@@ -393,6 +394,8 @@ static shl_callbacks_t callbacks = {
     .pointer = handle_pointer,
 };
 
+void cleanup(void) { cfg_deinit(&config); }
+
 int main(int argc, char *const *argv) {
   cli_opts_t *cli_opts;
   cli_parse(argc, argv, &cli_opts);
@@ -403,13 +406,13 @@ int main(int argc, char *const *argv) {
             cli_opts->config ? cli_opts->config : "(null)");
   log_debug("cli options: debug=%s", cli_opts->debug ? "true" : "false");
 
-  const char *config_path = cli_opts->config ? cli_opts->config : cfg_path();
-  cfg_read(config_path, &config);
-  assert(config && "config must be non-null");
+  atexit(cleanup);
 
-  if (cli_opts->debug) {
+  const char *config_path = cli_opts->config ? cli_opts->config : cfg_path();
+  cfg_frompath(&config, config_path);
+
+  if (cli_opts->debug)
     cfg_debug();
-  }
 
   if (ui_init() != OK)
     return 1;
@@ -419,11 +422,11 @@ int main(int argc, char *const *argv) {
     return 1;
   assert(shl && "shl must be non-null");
 
-  ui_font_family(config->font.text, &fonts.text);
-  ui_font_family(config->font.status, &fonts.status);
+  ui_font_family(config.font.text.buf, &fonts.text);
+  ui_font_family(config.font.status.buf, &fonts.status);
 
   run_init(&lists.bin);
-  bang_init(config, &lists.bang, &lists.preview);
+  bang_init(&config, &lists.bang, &lists.preview);
 
   // Prime the list
   handle_term_change();
