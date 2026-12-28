@@ -23,18 +23,26 @@ static int cmp(const void *a, const void *b) {
 
 result_t run_init(literals_t **list) {
   result_t result = OK;
-  const char *path_env = getenv("PATH");
+  const char *envpath = getenv("PATH");
 
-  if (!path_env) {
+  if (!envpath) {
     log_error("cannot read PATH env variable", NULL);
     return ERR_RUN_LIST;
   }
 
+  DIR *dir = NULL;
+
   // touching directly the path env breaks the environment
-  char *pathstr = strdup(path_env);
+  char *path = strdup(envpath);
+
+  if (!path) {
+    log_error("cannot allocate path buffer", NULL);
+    result = ERR_RUN_ALLOC;
+    goto done;
+  }
+
   set_t items = {0};
   set_t paths = {0};
-  DIR *dir = NULL;
 
   result = set_init(&items, 32);
   if (result != OK)
@@ -44,35 +52,45 @@ result_t run_init(literals_t **list) {
   if (result != OK)
     goto done;
 
-  char *cursor = pathstr;
+  char *cursor = path;
   while (cursor && *cursor) {
-    char *entry_path = cursor;
     char *separator = strchr(cursor, ':');
 
-    if (separator) {
+    literal_t key = {cursor, 0};
+
+    if (separator)
       *separator = 0;
-      cursor = separator + 1;
-    } else {
-      cursor = NULL;
+
+    uint64_t cursorlen = strlen(cursor);
+    if (cursorlen > UINT32_MAX) {
+      log_error("path name too long %*.s... (%l)", 64, cursor, cursorlen);
+      result = ERR_RUN;
+      goto done;
     }
 
-    literal_t path = {entry_path, strlen(entry_path)};
-
-    if (set_has(&paths, path))
+    if (set_has(&paths, key))
       continue;
-    set_add(&paths, path);
+    set_add(&paths, key);
 
-    log_debug("listing files in %s", path.buf);
-    dir = opendir(path.buf);
+    log_debug("listing files in %s", key.buf);
+    dir = opendir(key.buf);
     if (!dir) {
-      log_warn("cannot open path %s: %s; skipping", path.buf, strerror(errno));
+      log_warn("cannot open path %s: %s; skipping", key.buf, strerror(errno));
       continue;
     }
 
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
       if (entry->d_name[0] != '.') {
-        literal_t entry_key = {strdup(entry->d_name), strlen(entry->d_name)};
+        uint64_t entrylen = strlen(entry->d_name);
+        if (entrylen >= UINT32_MAX) {
+          log_warn("binary name too long %*.s... (%lu), skipping", 64,
+                   entry->d_name, entrylen);
+          continue;
+        }
+
+        literal_t entry_key = {strdup(entry->d_name), (uint32_t)entrylen};
+
         if (!set_has(&items, entry_key)) {
           result = set_add(&items, entry_key);
           if (result != OK)
@@ -82,6 +100,8 @@ result_t run_init(literals_t **list) {
     }
     closedir(dir);
     dir = NULL;
+
+    cursor = separator ? separator + 1 : NULL;
   }
 
   qsort(items.buf, items.cap, sizeof(literal_t), &cmp);
@@ -92,6 +112,7 @@ result_t run_init(literals_t **list) {
 done:
   if (dir)
     closedir(dir);
-  free(pathstr);
+  free(path);
+  set_deinit(&paths);
   return result;
 }

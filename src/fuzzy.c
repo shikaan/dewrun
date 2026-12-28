@@ -14,17 +14,17 @@ static struct {
 
 enum { TERM_MAX_LEN = 4096 };
 
-static size_t match(literal_t term, const char *input) {
+static uint32_t match(literal_t term, const char *input) {
   const char *current = input;
-  size_t score = TERM_MAX_LEN;
+  uint32_t score = TERM_MAX_LEN;
   const char *last = input;
 
-  for (size_t i = 0; i < term.len; i++) {
+  for (uint32_t i = 0; i < term.len; i++) {
     current = strchr(current, term.buf[i]);
     if (current == NULL)
       return 0;
-    score -= (size_t)(current - input); // late matches score lower
-    score -= (size_t)(current - last);  // cluster matches score higher
+    score -= (uint32_t)(current - input); // late matches score lower
+    score -= (uint32_t)(current - last);  // cluster matches score higher
     last = current;
     current++;
   }
@@ -49,12 +49,12 @@ result_t fuz_find(literal_t term, literals_t *in, indices_t **out) {
     log_error("cannot allocate memory for the output list", NULL);
     return ERR_FUZ_ALLOC;
   }
-  for (size_t i = 0; i < in->len; i++) {
-    size_t score = match(term, in->buf[i].buf);
+  for (uint32_t i = 0; i < in->len; i++) {
+    uint32_t score = match(term, in->buf[i].buf);
     if (!score)
       continue;
 
-    size_t j = outputs.indices.len;
+    uint32_t j = outputs.indices.len;
     while (j > 0 && outputs.scores[j - 1] < score) {
       outputs.indices.buf[j] = outputs.indices.buf[j - 1];
       outputs.scores[j] = outputs.scores[j - 1];

@@ -36,4 +36,4 @@ typedef struct {
 char *cfg_path(void);
 void cfg_frompath(config_t *cfg, const char *path);
 void cfg_deinit(config_t *cfg);
-void cfg_debug(void);
+void cfg_debug(config_t* cfg);

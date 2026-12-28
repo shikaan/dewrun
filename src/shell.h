@@ -36,7 +36,7 @@ typedef enum {
 
 typedef struct {
   void (*draw)(uint32_t w, uint32_t h, ctx_t **c);
-  bool (*key)(shl_kbd_event_t evt, shl_key_t key, char* buf, size_t len);
+  bool (*key)(shl_kbd_event_t evt, shl_key_t key, char* buf, uint32_t len);
   bool (*pointer)(shl_ptr_event_t evt, shl_ptr_btn_t btn, double x, double y);
 } shl_callbacks_t;
 

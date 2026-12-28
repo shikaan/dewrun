@@ -34,11 +34,11 @@ static config_t config = {0};
 
 static indices_t *results = NULL;
 static Buffer(char, 1024) term = {0};
-static size_t selected_idx = 0;
-static size_t offset = 0;
-static size_t cursor = 0;
+static uint32_t selected_idx = 0;
+static uint32_t offset = 0;
+static uint32_t cursor = 0;
 
-static size_t selected_bang_idx = 0;
+static uint32_t selected_bang_idx = 0;
 
 enum { MAX_FILTERED = 5 };
 
@@ -54,7 +54,7 @@ typedef enum {
 } ui_mode_t;
 static ui_mode_t mode = MODE_BIN_SEARCH;
 
-static size_t utf8_cursor_retreat(const char *s, size_t i) {
+static uint32_t utf8_cursor_retreat(const char *s, uint32_t i) {
   if (i == 0)
     return 0;
 
@@ -64,7 +64,7 @@ static size_t utf8_cursor_retreat(const char *s, size_t i) {
   return i;
 }
 
-static size_t utf8_cursor_advance(const char *s, size_t len, size_t i) {
+static uint32_t utf8_cursor_advance(const char *s, uint32_t len, uint32_t i) {
   if (i >= len)
     return len;
 
@@ -94,7 +94,7 @@ void handle_term_change(void) {
   }
 }
 
-bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
+bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
   if (evt == SHL_KBD_EVENT_KEYDOWN) {
     switch (key) {
     case SHL_KEY_BUFFER: {
@@ -116,7 +116,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (!cursor)
         break;
 
-      size_t prev = utf8_cursor_retreat(term.buf, cursor);
+      uint32_t prev = utf8_cursor_retreat(term.buf, cursor);
       memmove(term.buf + prev, term.buf + cursor, term.len - cursor);
       term.len -= cursor - prev;
       term.buf[term.len] = 0;
@@ -131,7 +131,7 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (cursor == term.len)
         break;
 
-      size_t next = utf8_cursor_advance(term.buf, term.len, cursor);
+      uint32_t next = utf8_cursor_advance(term.buf, term.len, cursor);
       memmove(term.buf + cursor, term.buf + next, term.len - cursor);
       term.len -= next - cursor;
       term.buf[term.len] = 0;
@@ -177,7 +177,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (mode == MODE_BIN_SEARCH) {
         tpl = lists.bin->buf[results->buf[selected_idx]];
       } else {
-        tpl = config.bangs.vals[selected_bang_idx];
+        tpl.buf = config.bangs.vals[selected_bang_idx].buf;
+        tpl.len = config.bangs.vals[selected_bang_idx].len;
         args.buf = term.buf;
         args.len = term.len;
       }
@@ -197,7 +198,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, size_t len) {
       if (mode == MODE_BIN_SEARCH) {
         tpl = lists.bin->buf[results->buf[selected_idx]];
       } else {
-        tpl = config.bangs.vals[selected_bang_idx];
+        tpl.buf = config.bangs.vals[selected_bang_idx].buf;
+        tpl.len = config.bangs.vals[selected_bang_idx].len;
         args.buf = term.buf;
         args.len = term.len;
       }
@@ -412,7 +414,7 @@ int main(int argc, char *const *argv) {
   cfg_frompath(&config, config_path);
 
   if (cli_opts->debug)
-    cfg_debug();
+    cfg_debug(&config);
 
   if (ui_init() != OK)
     return 1;

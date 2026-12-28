@@ -25,4 +25,7 @@ typedef Slice(char) string_t;
 // Collection of non-owned char arrays
 typedef Slice(literal_t) literals_t;
 
+// Collection of non-owned char arrays
+typedef Slice(string_t) strings_t;
+
 typedef Slice(uint32_t) indices_t;

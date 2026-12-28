@@ -112,7 +112,7 @@ void cfg_frompath(config_t *self, const char *path) {
     if (n < 0) {                                                               \
       log_warn("invalid font name %s, skipping", value);                       \
       continue;                                                                \
-    } else if (n >= sizeof((Buf).buf)) {                                       \
+    } else if ((uint64_t)n >= sizeof((Buf).buf)) {                                       \
       log_warn("font name too long %s, skipping", value);                      \
       bufwrite(&(Buf), Default);                                               \
       continue;                                                                \
@@ -202,14 +202,14 @@ void cfg_frompath(config_t *self, const char *path) {
         continue;
       }
 
-      size_t keylen = strlen(key);
+      uint64_t keylen = strlen(key);
       if (keylen > BANG_KEY_MAX_LEN) {
         log_warn("key %s longer than max (%d), skipping", key,
                  BANG_KEY_MAX_LEN);
         continue;
       }
 
-      size_t vallen = strlen(value);
+      uint64_t vallen = strlen(value);
       if (vallen > BANG_VAL_MAX_LEN) {
         log_warn("value %s longer than max (%d), skipping", value,
                  BANG_VAL_MAX_LEN);
@@ -229,10 +229,10 @@ void cfg_frompath(config_t *self, const char *path) {
       self->bangs.vals = vals;
 
       self->bangs.keys[self->bangs.len].buf = strdup(key);
-      self->bangs.keys[self->bangs.len].len = keylen;
+      self->bangs.keys[self->bangs.len].len = (uint32_t)keylen;
 
       self->bangs.vals[self->bangs.len].buf = strdup(value);
-      self->bangs.vals[self->bangs.len].len = vallen;
+      self->bangs.vals[self->bangs.len].len = (uint32_t)vallen;
 
       if (!self->bangs.keys[self->bangs.len].buf ||
           !self->bangs.vals[self->bangs.len].buf) {
@@ -255,30 +255,29 @@ void cfg_deinit(config_t *self) {
     return;
 
   for (uint32_t i = 0; i < self->bangs.len; i++) {
-    free(self->bangs.keys[i]);
-    self->bangs.keys[i] = NULL;
-    free(self->bangs.vals[i]);
-    self->bangs.vals[i] = NULL;
+    free(self->bangs.keys[i].buf);
+    self->bangs.keys[i].buf = NULL;
+    free(self->bangs.vals[i].buf);
+    self->bangs.vals[i].buf = NULL;
   }
-
-  free(self);
+  free(self->bangs.keys);
+  free(self->bangs.vals);
 }
 
-void cfg_debug(void) {
+void cfg_debug(config_t *self) {
   log_debug("configuration:", NULL);
-  log_debug("  font.text=%s", config.font.text);
-  log_debug("  font.status=%s", config.font.status);
-  log_debug("  font.size=%u", config.font.size);
+  log_debug("  font.text=%s", self->font.text);
+  log_debug("  font.status=%s", self->font.status);
+  log_debug("  font.size=%u", self->font.size);
 
-  log_debug("  color.overlay=0x%08X", config.color.overlay);
-  log_debug("  color.text=0x%08X", config.color.text);
-  log_debug("  color.status=0x%08X", config.color.status);
-  log_debug("  color.error=0x%08X", config.color.error);
-  log_debug("  color.selected=0x%08X", config.color.selected);
-  log_debug("  color.bar=0x%08X", config.color.bar);
+  log_debug("  color.overlay=0x%08X", self->color.overlay);
+  log_debug("  color.text=0x%08X", self->color.text);
+  log_debug("  color.status=0x%08X", self->color.status);
+  log_debug("  color.error=0x%08X", self->color.error);
+  log_debug("  color.selected=0x%08X", self->color.selected);
+  log_debug("  color.bar=0x%08X", self->color.bar);
 
-  for (size_t i = 0; i < config.bangs.len; i++) {
-    log_debug("  bang.%s=%s", config.bangs.keys[i].buf,
-              config.bangs.vals[i].buf);
+  for (size_t i = 0; i < self->bangs.len; i++) {
+    log_debug("  bang.%s=%s", self->bangs.keys[i].buf, self->bangs.vals[i].buf);
   }
 }

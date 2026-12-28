@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,8 +88,8 @@ static result_t expand(literal_t tpl, literal_t args, command_t *dst) {
   wordexp_t exp = {0};
   wordexp(args.buf, &exp, WRDE_NOCMD);
 
-  size_t tplcur = 0;
-  for (size_t i = 0; i < exp.we_wordc; i++) {
+  uint64_t tplcur = 0;
+  for (uint64_t i = 0; i < exp.we_wordc; i++) {
     if (dst->len >= sizeof(dst->buf))
       return ERR_SPW_OUT_OF_BOUND;
 
@@ -99,9 +100,12 @@ static result_t expand(literal_t tpl, literal_t args, command_t *dst) {
 
         if (tpl.buf[tplcur] == 's') {
           // %s gets replaced
-          size_t len = strlen(word);
+          uint64_t len = strlen(word);
+          if (len >= UINT32_MAX)
+            return ERR_SPW_OUT_OF_BOUND;
+
           memcpy(dst->buf + dst->len, word, len);
-          dst->len += len;
+          dst->len += (uint32_t)len;
           tplcur++;
           break;
         } else if (tpl.buf[tplcur] == '%') {
@@ -139,7 +143,7 @@ result_t spw_termlaunch(literal_t tpl, literal_t args) {
                     (int)cmd.len, cmd.buf);
   if (termlen <= 0)
     return ERR_SPW_EXEC;
-  term.len = (size_t)termlen;
+  term.len = (uint32_t)termlen;
 
   result = exec(term);
 
@@ -150,7 +154,7 @@ result_t spw_termlaunch(literal_t tpl, literal_t args) {
                     cmd.buf);
   if (termlen <= 0)
     return ERR_SPW_EXEC;
-  term.len = (size_t)termlen;
+  term.len = (uint32_t)termlen;
 
   return exec(term);
 }

@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static literals_t bangkeys = {0};
-static literals_t bangpreviews = {0};
+static strings_t bangkeys = {0};
+static strings_t bangpreviews = {0};
 
 enum { BANG_PREVIEW_LENGTH = 40 };
 
@@ -28,8 +28,8 @@ result_t bang_init(const config_t *config, literals_t **keys,
     return ERR_BANG_ALLOC;
   }
 
-  for (size_t i = 0; i < config->bangs.len; i++) {
-    literal_t value = config->bangs.vals[i];
+  for (uint32_t i = 0; i < config->bangs.len; i++) {
+    string_t value = config->bangs.vals[i];
     bangpreviews.buf[i].buf = value.buf;
     bangpreviews.buf[i].len = value.len;
 
@@ -41,7 +41,7 @@ result_t bang_init(const config_t *config, literals_t **keys,
         return ERR_BANG_ALLOC;
       }
 
-      size_t len = BANG_PREVIEW_LENGTH;
+      uint32_t len = BANG_PREVIEW_LENGTH;
       preview[BANG_PREVIEW_LENGTH - 4] = '.';
       preview[BANG_PREVIEW_LENGTH - 3] = '.';
       preview[BANG_PREVIEW_LENGTH - 2] = '.';
@@ -52,7 +52,7 @@ result_t bang_init(const config_t *config, literals_t **keys,
     bangpreviews.len++;
   }
 
-  *keys = &bangkeys;
-  *previews = &bangpreviews;
+  *keys = (literals_t*)&bangkeys;
+  *previews =  (literals_t*)&bangpreviews;
   return OK;
 }

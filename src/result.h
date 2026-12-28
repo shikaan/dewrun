@@ -30,6 +30,7 @@ typedef enum {
   ERR_UI_FONT,
 
   ERR_RUN,
+  ERR_RUN_ALLOC,
   ERR_RUN_LIST,
 
   ERR_BANG,
