@@ -3,4 +3,5 @@
 #include "result.h"
 #include "array.h"
 
-result_t run_init(literals_t**);
+result_t run_init(strings_t*);
+void run_deinit(strings_t*);

@@ -9,8 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static literals_t results;
-
 static int cmp(const void *a, const void *b) {
   const string_t *s = (const string_t *)a;
   const string_t *t = (const string_t *)b;
@@ -21,7 +19,7 @@ static int cmp(const void *a, const void *b) {
   return strcmp(s->buf, t->buf);
 }
 
-result_t run_init(literals_t **list) {
+result_t run_init(strings_t *bins) {
   result_t result = OK;
   const char *envpath = getenv("PATH");
 
@@ -89,9 +87,17 @@ result_t run_init(literals_t **list) {
           continue;
         }
 
-        literal_t entry_key = {strdup(entry->d_name), (uint32_t)entrylen};
+        literal_t entry_key = {entry->d_name, (uint32_t)entrylen};
 
         if (!set_has(&items, entry_key)) {
+          // pass ownership if needs adding
+          entry_key.buf = strdup(entry->d_name);
+          if (!entry_key.buf) {
+            log_error("cannot allocat memory for binary entry", NULL);
+            result = ERR_RUN_ALLOC;
+            goto done;
+          }
+
           result = set_add(&items, entry_key);
           if (result != OK)
             goto done;
@@ -104,15 +110,21 @@ result_t run_init(literals_t **list) {
     cursor = separator ? separator + 1 : NULL;
   }
 
-  qsort(items.buf, items.cap, sizeof(literal_t), &cmp);
-  results.buf = (literal_t *)items.buf;
-  results.len = items.len;
-
-  *list = &results;
+  qsort(items.buf, items.cap, sizeof(string_t), &cmp);
+  bins->buf = (string_t *)items.buf;
+  bins->len = items.len;
 done:
   if (dir)
     closedir(dir);
   free(path);
   set_deinit(&paths);
   return result;
+}
+
+void run_deinit(strings_t *bins) {
+  for (uint32_t i = 0; i < bins->len; i++) {
+    free(bins->buf[i].buf);
+    bins->buf[i].buf = NULL;
+  }
+  free(bins->buf);
 }

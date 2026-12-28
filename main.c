@@ -25,7 +25,7 @@ static struct {
 } fonts = {0};
 
 static struct {
-  literals_t *bin;
+  strings_t bin;
   literals_t *bang;
   literals_t *preview;
 } lists = {0};
@@ -90,7 +90,7 @@ void handle_term_change(void) {
   if (mode == MODE_BANG_SEARCH) {
     fuz_find(ToSliceN(literal_t, term, 1), lists.bang, &results);
   } else if (mode == MODE_BIN_SEARCH) {
-    fuz_find(ToSlice(literal_t, term), lists.bin, &results);
+    fuz_find(ToSlice(literal_t, term), (literals_t *)&lists.bin, &results);
   }
 }
 
@@ -175,7 +175,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl = lists.bin->buf[results->buf[selected_idx]];
+        tpl.buf = lists.bin.buf[results->buf[selected_idx]].buf;
+        tpl.len = lists.bin.buf[results->buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -196,7 +197,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl = lists.bin->buf[results->buf[selected_idx]];
+        tpl.buf = lists.bin.buf[results->buf[selected_idx]].buf;
+        tpl.len = lists.bin.buf[results->buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -354,8 +356,8 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
-      literal_t bin = lists.bin->buf[index];
-      draw_li(i, &bin, NULL);
+      string_t bin = lists.bin.buf[index];
+      draw_li(i, (literal_t *)&bin, NULL);
     }
     break;
   }
@@ -396,7 +398,10 @@ static shl_callbacks_t callbacks = {
     .pointer = handle_pointer,
 };
 
-void cleanup(void) { cfg_deinit(&config); }
+void cleanup(void) {
+  cfg_deinit(&config);
+  run_deinit(&lists.bin);
+}
 
 int main(int argc, char *const *argv) {
   cli_opts_t *cli_opts;
