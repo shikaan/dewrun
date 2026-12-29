@@ -18,14 +18,14 @@
 #define ToSliceN(Type, Array, N) ((Type){(Array).buf + N, (Array).len - N})
 #define IsEmpty(ArrayPtr) ((!ArrayPtr) || (ArrayPtr)->len == 0)
 
-// Borrowed/view over a char array
-typedef Slice(const char) literal_t;
 // Owned char array with its length
 typedef Slice(char) string_t;
-// Collection of non-owned char arrays
-typedef Slice(literal_t) literals_t;
+// Non-owning, read-only view of a string_t
+typedef Slice(const char) literal_t;
 
-// Collection of non-owned char arrays
+// Non-owning, read-only view of a strings_t; frees nothing
+typedef Slice(const string_t) literals_t;
+// Owning collection; owns its descriptor array and every string buffer
 typedef Slice(string_t) strings_t;
 
 typedef Slice(uint32_t) indices_t;

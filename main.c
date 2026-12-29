@@ -90,7 +90,7 @@ void handle_term_change(void) {
   if (mode == MODE_BANG_SEARCH) {
     fuz_find(ToSliceN(literal_t, term, 1), &lists.bang, &results);
   } else if (mode == MODE_BIN_SEARCH) {
-    literals_t bins = {(literal_t *)lists.bins.buf, lists.bins.len};
+    literals_t bins = {lists.bins.buf, lists.bins.len};
     fuz_find(ToSlice(literal_t, term), &bins, &results);
   }
 }
@@ -366,7 +366,7 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     draw_status("ENTER Select · ESC Cancel");
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
-      literal_t bang = lists.bang.buf[index];
+      literal_t bang = {lists.bang.buf[index].buf, lists.bang.buf[index].len};
       literal_t preview = {lists.preview.buf[index].buf,
                            lists.preview.buf[index].len};
       draw_li(i, &bang, &preview);
