@@ -66,6 +66,8 @@ result_t run_init(strings_t *bins) {
     }
     key.len = (uint32_t)cursorlen;
 
+    cursor = separator ? separator + 1 : NULL;
+
     if (set_has(&paths, key))
       continue;
     set_add(&paths, key);
@@ -107,7 +109,6 @@ result_t run_init(strings_t *bins) {
     closedir(dir);
     dir = NULL;
 
-    cursor = separator ? separator + 1 : NULL;
   }
 
   qsort(items.buf, items.cap, sizeof(string_t), &cmp);
