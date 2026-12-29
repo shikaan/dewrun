@@ -15,7 +15,7 @@ result_t bang_init(literals_t *bangs, strings_t *prevs, const config_t *cfg) {
     return OK;
   }
 
-  bangs->buf = (literal_t *)cfg->bangs.keys;
+  bangs->buf = cfg->bangs.keys;
   bangs->len = cfg->bangs.len;
 
   string_t *prevbuf = calloc(cfg->bangs.len, sizeof(string_t));

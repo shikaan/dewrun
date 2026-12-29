@@ -4,13 +4,11 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-static struct {
-  indices_t indices;
-  size_t *scores;
-} outputs = {0};
+static uint32_t *scores = NULL;
 
 enum { TERM_MAX_LEN = 4096 };
 
@@ -31,42 +29,47 @@ static uint32_t match(literal_t term, const char *input) {
   return score;
 }
 
-result_t fuz_find(literal_t term, literals_t *in, indices_t **out) {
+result_t fuz_find(literal_t term, literals_t *in, indices_t *out) {
   assert(term.len < TERM_MAX_LEN && "search term too long");
   assert(in && in->len && "input list should be non-null");
   assert(out && "output list reference should be non-null");
 
   // realloc does not really reallocate if size <= expected
-  outputs.indices.buf =
-      realloc(outputs.indices.buf, in->len * sizeof(outputs.indices.buf[0]));
-  if (!outputs.indices.buf) {
+  uint32_t *indicesbuf = realloc(out->buf, in->len * sizeof(out->buf[0]));
+  if (!indicesbuf) {
     log_error("cannot allocate memory for the output list", NULL);
     return ERR_FUZ_ALLOC;
   }
-  outputs.indices.len = 0;
-  outputs.scores = realloc(outputs.scores, in->len * sizeof(size_t));
-  if (!outputs.scores) {
+  out->buf = indicesbuf;
+  out->len = 0;
+
+  uint32_t *scoresbuf = realloc(scores, in->len * sizeof(uint32_t));
+  if (!scoresbuf) {
     log_error("cannot allocate memory for the output list", NULL);
     return ERR_FUZ_ALLOC;
   }
+  scores = scoresbuf;
+
   for (uint32_t i = 0; i < in->len; i++) {
     uint32_t score = match(term, in->buf[i].buf);
     if (!score)
       continue;
 
-    uint32_t j = outputs.indices.len;
-    while (j > 0 && outputs.scores[j - 1] < score) {
-      outputs.indices.buf[j] = outputs.indices.buf[j - 1];
-      outputs.scores[j] = outputs.scores[j - 1];
+    uint32_t j = out->len;
+    while (j > 0 && scores[j - 1] < score) {
+      out->buf[j] = out->buf[j - 1];
+      scores[j] = scores[j - 1];
       j--;
     }
 
-    outputs.indices.buf[j] = i;
-    outputs.scores[j] = score;
-    outputs.indices.len++;
+    out->buf[j] = i;
+    scores[j] = score;
+    out->len++;
   }
-  (*out) = &outputs.indices;
 
-  assert(*out && "output list should be non-null");
   return OK;
+}
+
+void fuz_deinit(void) {
+  free(scores);
 }

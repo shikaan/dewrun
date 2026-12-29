@@ -31,13 +31,12 @@ static struct {
 } lists = {0};
 
 static config_t config = {0};
+static indices_t results = {0};
 
-static indices_t *results = NULL;
 static Buffer(char, 1024) term = {0};
 static uint32_t selected_idx = 0;
 static uint32_t offset = 0;
 static uint32_t cursor = 0;
-
 static uint32_t selected_bang_idx = 0;
 
 enum { MAX_FILTERED = 5 };
@@ -143,10 +142,10 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       break;
     }
     case SHL_KEY_DOWN:
-      if (!results->len)
+      if (!results.len)
         break;
-      selected_idx += selected_idx < results->len - 1;
-      offset += selected_idx != results->len - 1 &&
+      selected_idx += selected_idx < results.len - 1;
+      offset += selected_idx != results.len - 1 &&
                 selected_idx - offset == MAX_FILTERED - 1;
       break;
     case SHL_KEY_UP:
@@ -162,11 +161,11 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
     case SHL_KEY_CANCEL:
       exit(0);
     case SHL_KEY_CONFIRM: {
-      if (!results->len)
+      if (!results.len)
         break;
 
       if (mode == MODE_BANG_SEARCH) {
-        selected_bang_idx = results->buf[selected_idx];
+        selected_bang_idx = results.buf[selected_idx];
         mode = MODE_BANG_INPUT;
         term.len = 0;
         cursor = 0;
@@ -176,8 +175,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl.buf = lists.bins.buf[results->buf[selected_idx]].buf;
-        tpl.len = lists.bins.buf[results->buf[selected_idx]].len;
+        tpl.buf = lists.bins.buf[results.buf[selected_idx]].buf;
+        tpl.len = lists.bins.buf[results.buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -192,14 +191,14 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       exit(status);
     }
     case SHL_KEY_CONFIRM_SPECIAL: {
-      if (!results->len)
+      if (!results.len)
         break;
 
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl.buf = lists.bins.buf[results->buf[selected_idx]].buf;
-        tpl.len = lists.bins.buf[results->buf[selected_idx]].len;
+        tpl.buf = lists.bins.buf[results.buf[selected_idx]].buf;
+        tpl.len = lists.bins.buf[results.buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -355,8 +354,8 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   switch (mode) {
   case MODE_BIN_SEARCH: {
     draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
-    for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
-      size_t index = results->buf[i + offset];
+    for (size_t i = 0; i < min(results.len, MAX_FILTERED); i++) {
+      size_t index = results.buf[i + offset];
       literal_t bin = {lists.bins.buf[index].buf, lists.bins.buf[index].len};
       draw_li(i, &bin, NULL);
     }
@@ -364,8 +363,8 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
   }
   case MODE_BANG_SEARCH: {
     draw_status("ENTER Select · ESC Cancel");
-    for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
-      size_t index = results->buf[i + offset];
+    for (size_t i = 0; i < min(results.len, MAX_FILTERED); i++) {
+      size_t index = results.buf[i + offset];
       literal_t bang = {lists.bang.buf[index].buf, lists.bang.buf[index].len};
       literal_t preview = {lists.preview.buf[index].buf,
                            lists.preview.buf[index].len};
@@ -404,6 +403,7 @@ void cleanup(void) {
   cfg_deinit(&config);
   run_deinit(&lists.bins);
   bang_deinit(&lists.preview);
+  fuz_deinit();
 }
 
 int main(int argc, char *const *argv) {
