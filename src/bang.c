@@ -39,11 +39,10 @@ result_t bang_init(literals_t *bangs, strings_t *prevs, const config_t *cfg) {
     prevs->buf[i].len = min(value.len, BANG_PREVIEW_LENGTH);
 
     if (value.len > BANG_PREVIEW_LENGTH) {
-      uint32_t len = BANG_PREVIEW_LENGTH;
-      preview[len - 4] = '.';
-      preview[len - 3] = '.';
-      preview[len - 2] = '.';
-      preview[len - 1] = 0;
+      preview[BANG_PREVIEW_LENGTH - 3] = '.';
+      preview[BANG_PREVIEW_LENGTH - 2] = '.';
+      preview[BANG_PREVIEW_LENGTH - 1] = '.';
+      preview[BANG_PREVIEW_LENGTH] = 0;
     }
   }
 
@@ -54,7 +53,10 @@ void bang_deinit(strings_t *prevs) {
   for (uint32_t i = 0; i < prevs->len; i++) {
     free(prevs->buf[i].buf);
     prevs->buf[i].buf = NULL;
+    prevs->buf[i].len = 0;
   }
 
   free(prevs->buf);
+  prevs->buf = NULL;
+  prevs->len = 0;
 }

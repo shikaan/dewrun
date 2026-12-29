@@ -403,7 +403,7 @@ void cleanup(void) {
   cfg_deinit(&config);
   run_deinit(&lists.bins);
   bang_deinit(&lists.preview);
-  fuz_deinit();
+  fuz_deinit(&results);
 }
 
 int main(int argc, char *const *argv) {
@@ -418,8 +418,13 @@ int main(int argc, char *const *argv) {
 
   atexit(cleanup);
 
-  const char *config_path = cli_opts->config ? cli_opts->config : cfg_path();
-  cfg_frompath(&config, config_path);
+  if (cli_opts->config) {
+    cfg_frompath(&config, cli_opts->config);
+  } else {
+    char *path = cfg_path();
+    cfg_frompath(&config, path);
+    free(path);
+  }
 
   if (cli_opts->debug)
     cfg_debug(&config);

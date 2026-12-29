@@ -70,6 +70,9 @@ result_t fuz_find(literal_t term, literals_t *in, indices_t *out) {
   return OK;
 }
 
-void fuz_deinit(void) {
+void fuz_deinit(indices_t *out) {
+  free(out->buf);
+  out->buf = NULL;
+  out->len = 0;
   free(scores);
 }

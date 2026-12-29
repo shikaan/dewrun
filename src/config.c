@@ -264,11 +264,17 @@ void cfg_deinit(config_t *self) {
   for (uint32_t i = 0; i < self->bangs.len; i++) {
     free(self->bangs.keys[i].buf);
     self->bangs.keys[i].buf = NULL;
+    self->bangs.keys[i].len = 0;
     free(self->bangs.vals[i].buf);
     self->bangs.vals[i].buf = NULL;
+    self->bangs.vals[i].len = 0;
   }
+
   free(self->bangs.keys);
+  self->bangs.keys = NULL;
   free(self->bangs.vals);
+  self->bangs.vals = NULL;
+  self->bangs.len = 0;
 }
 
 void cfg_debug(config_t *self) {
