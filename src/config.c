@@ -67,7 +67,7 @@ static inline void cfg_init(config_t *self) {
   assert(self && "self must be defined");
 
   bufwrite(&self->font.text, DEFAULT_FONT_TEXT);
-  bufwrite(&self->font.text, DEFAULT_FONT_STATUS);
+  bufwrite(&self->font.status, DEFAULT_FONT_STATUS);
   self->font.size = 16;
 
   self->color.overlay = 0x00000066;
@@ -266,8 +266,8 @@ void cfg_deinit(config_t *self) {
 
 void cfg_debug(config_t *self) {
   log_debug("configuration:", NULL);
-  log_debug("  font.text=%s", self->font.text);
-  log_debug("  font.status=%s", self->font.status);
+  log_debug("  font.text=%s", self->font.text.buf);
+  log_debug("  font.status=%s", self->font.status.buf);
   log_debug("  font.size=%u", self->font.size);
 
   log_debug("  color.overlay=0x%08X", self->color.overlay);

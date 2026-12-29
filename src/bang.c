@@ -1,58 +1,60 @@
 #include "bang.h"
 #include "array.h"
 #include "log.h"
+#include "utils.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-static strings_t bangkeys = {0};
-static strings_t bangpreviews = {0};
+enum { BANG_PREVIEW_LENGTH = 40U };
 
-enum { BANG_PREVIEW_LENGTH = 40 };
-
-result_t bang_init(const config_t *config, literals_t **keys,
-                   literals_t **previews) {
-  if (config->bangs.len == 0) {
+result_t bang_init(literals_t *bangs, strings_t *prevs, const config_t *cfg) {
+  if (cfg->bangs.len == 0) {
     log_debug("no bangs provided", NULL);
     return OK;
   }
 
-  bangkeys.len = config->bangs.len;
-  bangkeys.buf = config->bangs.keys;
+  bangs->buf = (literal_t *)cfg->bangs.keys;
+  bangs->len = cfg->bangs.len;
 
-  bangpreviews.len = config->bangs.len;
-  bangpreviews.buf = realloc(bangpreviews.buf,
-                             sizeof(bangpreviews.buf[0]) * config->bangs.len);
-  if (!bangpreviews.buf) {
+  string_t *prevbuf = calloc(cfg->bangs.len, sizeof(string_t));
+  if (!prevbuf) {
     log_error("cannot allocate preview list buffer", NULL);
     return ERR_BANG_ALLOC;
   }
+  prevs->buf = prevbuf;
+  prevs->len = cfg->bangs.len;
 
-  for (uint32_t i = 0; i < config->bangs.len; i++) {
-    string_t value = config->bangs.vals[i];
-    bangpreviews.buf[i].buf = value.buf;
-    bangpreviews.buf[i].len = value.len;
+  for (uint32_t i = 0; i < cfg->bangs.len; i++) {
+    string_t value = cfg->bangs.vals[i];
+
+    char *preview = strdup(value.buf);
+    if (!preview) {
+      log_error("cannot allocate preview string", NULL);
+      return ERR_BANG_ALLOC;
+    }
+
+    prevs->buf[i].buf = preview;
+    prevs->buf[i].len = min(value.len, BANG_PREVIEW_LENGTH);
 
     if (value.len > BANG_PREVIEW_LENGTH) {
-      char *preview = strdup(value.buf);
-
-      if (!preview) {
-        log_error("cannot allocate preview string", NULL);
-        return ERR_BANG_ALLOC;
-      }
-
       uint32_t len = BANG_PREVIEW_LENGTH;
-      preview[BANG_PREVIEW_LENGTH - 4] = '.';
-      preview[BANG_PREVIEW_LENGTH - 3] = '.';
-      preview[BANG_PREVIEW_LENGTH - 2] = '.';
-      preview[BANG_PREVIEW_LENGTH - 1] = 0;
-      bangpreviews.buf[i].buf = preview;
-      bangpreviews.buf[i].len = len;
+      preview[len - 4] = '.';
+      preview[len - 3] = '.';
+      preview[len - 2] = '.';
+      preview[len - 1] = 0;
     }
-    bangpreviews.len++;
   }
 
-  *keys = (literals_t*)&bangkeys;
-  *previews =  (literals_t*)&bangpreviews;
   return OK;
+}
+
+void bang_deinit(strings_t *prevs) {
+  for (uint32_t i = 0; i < prevs->len; i++) {
+    free(prevs->buf[i].buf);
+    prevs->buf[i].buf = NULL;
+  }
+
+  free(prevs->buf);
 }

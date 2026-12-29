@@ -25,9 +25,9 @@ static struct {
 } fonts = {0};
 
 static struct {
-  strings_t bin;
-  literals_t *bang;
-  literals_t *preview;
+  strings_t bins;
+  literals_t bang;
+  strings_t preview;
 } lists = {0};
 
 static config_t config = {0};
@@ -75,7 +75,7 @@ static uint32_t utf8_cursor_advance(const char *s, uint32_t len, uint32_t i) {
 }
 
 void handle_term_change(void) {
-  if (term.len == 0 || IsEmpty(lists.bang)) {
+  if (term.len == 0 || lists.bang.len == 0) {
     mode = MODE_BIN_SEARCH;
   } else if (mode == MODE_BIN_SEARCH) {
     if (term.buf[0] == '!') {
@@ -88,9 +88,9 @@ void handle_term_change(void) {
   }
 
   if (mode == MODE_BANG_SEARCH) {
-    fuz_find(ToSliceN(literal_t, term, 1), lists.bang, &results);
+    fuz_find(ToSliceN(literal_t, term, 1), &lists.bang, &results);
   } else if (mode == MODE_BIN_SEARCH) {
-    fuz_find(ToSlice(literal_t, term), (literals_t *)&lists.bin, &results);
+    fuz_find(ToSlice(literal_t, term), (literals_t *)&lists.bins, &results);
   }
 }
 
@@ -175,8 +175,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl.buf = lists.bin.buf[results->buf[selected_idx]].buf;
-        tpl.len = lists.bin.buf[results->buf[selected_idx]].len;
+        tpl.buf = lists.bins.buf[results->buf[selected_idx]].buf;
+        tpl.len = lists.bins.buf[results->buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -197,8 +197,8 @@ bool handle_key(shl_kbd_event_t evt, shl_key_t key, char *buf, uint32_t len) {
       literal_t tpl = {0};
       literal_t args = {0};
       if (mode == MODE_BIN_SEARCH) {
-        tpl.buf = lists.bin.buf[results->buf[selected_idx]].buf;
-        tpl.len = lists.bin.buf[results->buf[selected_idx]].len;
+        tpl.buf = lists.bins.buf[results->buf[selected_idx]].buf;
+        tpl.len = lists.bins.buf[results->buf[selected_idx]].len;
       } else {
         tpl.buf = config.bangs.vals[selected_bang_idx].buf;
         tpl.len = config.bangs.vals[selected_bang_idx].len;
@@ -311,7 +311,7 @@ void draw_term(void) {
 
 void draw_chip(void) {
   assert(mode == MODE_BANG_INPUT && "chip can only be drawn in input mode");
-  const char *bang = lists.bang->buf[selected_bang_idx].buf;
+  const char *bang = lists.bang.buf[selected_bang_idx].buf;
 
   ui_txt_t opts = {
       .align = UI_TXT_ALIGN_LEFT,
@@ -356,7 +356,7 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
-      string_t bin = lists.bin.buf[index];
+      string_t bin = lists.bins.buf[index];
       draw_li(i, (literal_t *)&bin, NULL);
     }
     break;
@@ -365,9 +365,9 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     draw_status("ENTER Select · ESC Cancel");
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
-      literal_t bang = lists.bang->buf[index];
-      literal_t preview = lists.preview->buf[index];
-      draw_li(i, &bang, &preview);
+      literal_t bang = lists.bang.buf[index];
+      string_t preview = lists.preview.buf[index];
+      draw_li(i, &bang, (literal_t *)&preview);
     }
     break;
   }
@@ -400,7 +400,8 @@ static shl_callbacks_t callbacks = {
 
 void cleanup(void) {
   cfg_deinit(&config);
-  run_deinit(&lists.bin);
+  run_deinit(&lists.bins);
+  bang_deinit(&lists.preview);
 }
 
 int main(int argc, char *const *argv) {
@@ -432,8 +433,8 @@ int main(int argc, char *const *argv) {
   ui_font_family(config.font.text.buf, &fonts.text);
   ui_font_family(config.font.status.buf, &fonts.status);
 
-  run_init(&lists.bin);
-  bang_init(&config, &lists.bang, &lists.preview);
+  run_init(&lists.bins);
+  bang_init(&lists.bang, &lists.preview, &config);
 
   // Prime the list
   handle_term_change();

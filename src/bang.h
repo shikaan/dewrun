@@ -4,5 +4,5 @@
 #include "config.h"
 #include "result.h"
 
-result_t bang_init(const config_t *config, literals_t **keys,
-                   literals_t **previews);
+result_t bang_init(literals_t *bangs, strings_t *prevs, const config_t *cfg);
+void bang_deinit(strings_t* prevs);
