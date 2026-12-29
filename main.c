@@ -90,7 +90,8 @@ void handle_term_change(void) {
   if (mode == MODE_BANG_SEARCH) {
     fuz_find(ToSliceN(literal_t, term, 1), &lists.bang, &results);
   } else if (mode == MODE_BIN_SEARCH) {
-    fuz_find(ToSlice(literal_t, term), (literals_t *)&lists.bins, &results);
+    literals_t bins = {(literal_t *)lists.bins.buf, lists.bins.len};
+    fuz_find(ToSlice(literal_t, term), &bins, &results);
   }
 }
 
@@ -356,8 +357,8 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     draw_status("ENTER Run · SHIFT+ENTER Terminal · ESC Cancel");
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
-      string_t bin = lists.bins.buf[index];
-      draw_li(i, (literal_t *)&bin, NULL);
+      literal_t bin = {lists.bins.buf[index].buf, lists.bins.buf[index].len};
+      draw_li(i, &bin, NULL);
     }
     break;
   }
@@ -366,8 +367,9 @@ void handle_draw(uint32_t w, uint32_t h, ctx_t **ctx) {
     for (size_t i = 0; i < min(results->len, MAX_FILTERED); i++) {
       size_t index = results->buf[i + offset];
       literal_t bang = lists.bang.buf[index];
-      string_t preview = lists.preview.buf[index];
-      draw_li(i, &bang, (literal_t *)&preview);
+      literal_t preview = {lists.preview.buf[index].buf,
+                           lists.preview.buf[index].len};
+      draw_li(i, &bang, &preview);
     }
     break;
   }
