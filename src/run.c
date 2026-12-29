@@ -21,14 +21,16 @@ static int cmp(const void *a, const void *b) {
 
 result_t run_init(strings_t *bins) {
   result_t result = OK;
+  set_t items = {0};
+  set_t paths = {0};
+  DIR *dir = NULL;
+
   const char *envpath = getenv("PATH");
 
   if (!envpath) {
     log_error("cannot read PATH env variable", NULL);
     return ERR_RUN_LIST;
   }
-
-  DIR *dir = NULL;
 
   // touching directly the path env breaks the environment
   char *path = strdup(envpath);
@@ -38,9 +40,6 @@ result_t run_init(strings_t *bins) {
     result = ERR_RUN_ALLOC;
     goto done;
   }
-
-  set_t items = {0};
-  set_t paths = {0};
 
   result = set_init(&items, 32);
   if (result != OK)
@@ -65,6 +64,7 @@ result_t run_init(strings_t *bins) {
       result = ERR_RUN;
       goto done;
     }
+    key.len = (uint32_t)cursorlen;
 
     if (set_has(&paths, key))
       continue;

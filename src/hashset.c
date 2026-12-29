@@ -75,7 +75,7 @@ result_t set_init(set_t *self, uint32_t size) {
   assert(size != 0 && "size cannot be null");
   assert(self && "set cannot be null");
 
-  self->buf = calloc(size, sizeof(string_t));
+  self->buf = calloc(size, sizeof(literal_t));
   if (!self->buf) {
     return ERR_SET;
   }
