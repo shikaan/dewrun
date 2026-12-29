@@ -118,18 +118,25 @@ result_t run_init(strings_t *bins) {
           if (!name) {
             log_error("cannot allocate memory for binary entry", NULL);
             result = ERR_RUN_ALLOC;
+            binsfree(bins);
             goto done;
           }
 
           string_t bin = {name, (uint32_t)len};
           result = binspush(bins, bin);
-          if (result != OK)
+          if (result != OK) {
+            free(name);
+            binsfree(bins);
             goto done;
+          }
 
           item.buf = bin.buf;
           result = set_add(&items, item);
-          if (result != OK)
+          if (result != OK) {
+            free(name);
+            binsfree(bins);
             goto done;
+          }
         }
       }
     }
@@ -144,7 +151,6 @@ done:
   free(path);
   set_deinit(&paths);
   set_deinit(&items);
-  binsfree(bins);
   return result;
 }
 
