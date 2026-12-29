@@ -112,7 +112,7 @@ void cfg_frompath(config_t *self, const char *path) {
     if (n < 0) {                                                               \
       log_warn("invalid font name %s, skipping", value);                       \
       continue;                                                                \
-    } else if ((uint64_t)n >= sizeof((Buf).buf)) {                                       \
+    } else if ((uint64_t)n >= sizeof((Buf).buf)) {                             \
       log_warn("font name too long %s, skipping", value);                      \
       bufwrite(&(Buf), Default);                                               \
       continue;                                                                \
@@ -216,30 +216,37 @@ void cfg_frompath(config_t *self, const char *path) {
         continue;
       }
 
-      size_t sz = sizeof(string_t) * (self->bangs.len + 1);
-      string_t *keys = realloc(self->bangs.keys, sz);
-      string_t *vals = realloc(self->bangs.vals, sz);
+      uint32_t sz = sizeof(string_t) * (self->bangs.len + 1);
 
-      if (!keys || !vals) {
+      string_t *keys = realloc(self->bangs.keys, sz);
+      if (!keys) {
         log_error("cannot allocate bangs buffer memory", NULL);
         continue;
       }
-
       self->bangs.keys = keys;
+
+      string_t *vals = realloc(self->bangs.vals, sz);
+      if (!vals) {
+        log_error("cannot allocate bangs buffer memory", NULL);
+        continue;
+      }
       self->bangs.vals = vals;
 
-      self->bangs.keys[self->bangs.len].buf = strdup(key);
-      self->bangs.keys[self->bangs.len].len = (uint32_t)keylen;
-
-      self->bangs.vals[self->bangs.len].buf = strdup(value);
-      self->bangs.vals[self->bangs.len].len = (uint32_t)vallen;
-
-      if (!self->bangs.keys[self->bangs.len].buf ||
-          !self->bangs.vals[self->bangs.len].buf) {
+      string_t k = {strdup(key), (uint32_t)keylen};
+      if (!k.buf) {
         log_error("cannot allocate bangs buffer memory", NULL);
         continue;
       }
 
+      string_t v = {strdup(value), (uint32_t)vallen};
+      if (!v.buf) {
+        free(k.buf);
+        log_error("cannot allocate bangs buffer memory", NULL);
+        continue;
+      }
+
+      self->bangs.keys[self->bangs.len] = k;
+      self->bangs.vals[self->bangs.len] = v;
       self->bangs.len++;
     }
   }
