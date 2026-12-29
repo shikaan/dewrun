@@ -139,8 +139,9 @@ result_t spw_termlaunch(literal_t tpl, literal_t args) {
   result_t result = OK;
 
   expand(tpl, args, &cmd);
-  termlen = sprintf(term.buf, "x-terminal-emulator -H -e \"%*.s\"",
-                    (int)cmd.len, cmd.buf);
+
+  termlen = snprintf(term.buf, sizeof(term.buf),
+                     "x-terminal-emulator -H -e \"%s\"", cmd.buf);
   if (termlen <= 0)
     return ERR_SPW_EXEC;
   term.len = (uint32_t)termlen;
@@ -150,8 +151,8 @@ result_t spw_termlaunch(literal_t tpl, literal_t args) {
   if (result == OK)
     return OK;
 
-  termlen = sprintf(term.buf, "xdg-terminal-exec -H -e \"%*.s\"", (int)cmd.len,
-                    cmd.buf);
+  termlen = snprintf(term.buf, sizeof(term.buf),
+                     "xdg-terminal-exec --hold \"%s\"", cmd.buf);
   if (termlen <= 0)
     return ERR_SPW_EXEC;
   term.len = (uint32_t)termlen;
